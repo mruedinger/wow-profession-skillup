@@ -25,7 +25,13 @@ with the chance of a skill-up and the average attempts needed.
 
 ## Status
 
-Early. The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
+The yellow/gray calculator works. Item search, materials, and other skill sources are
+still to come. The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
+
+## Development
+
+No build step: the repo root is the site. Serve it locally with any static server, e.g.
+`python3 -m http.server`, and run the tests with `node --test`.
 
 ## License
 

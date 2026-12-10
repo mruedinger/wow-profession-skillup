@@ -54,6 +54,12 @@ With yellow level `y`, gray level `g`, and current level `c`:
   - **Tests:** Node's built-in runner (`node --test`), covering the basic calculator math and its edge cases.
     It needs no packages, and a GitHub Actions workflow runs it on every PR.
   - **Type checking (optional):** add `// @ts-check` and JSDoc comments where they help. Editors flag mistakes and nothing gets compiled.
+- **Calculator display:**
+  - Rows run from yellow to gray inclusive: yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
+  - Chance shows as a whole percent when exact, otherwise one decimal; per-level attempts show two decimals.
+  - Totals are rounded up per band (yellow, green), and the overall total is their sum, so the numbers always add up.
+  - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
+  - The last inputs are kept in `localStorage`.
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
   Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
   A bad data refresh must leave the tool usable.

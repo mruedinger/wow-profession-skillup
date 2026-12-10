@@ -1,0 +1,111 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validate, buildRows, totals, formatChance, formatAttempts, MAX_LEVEL,
+} from '../js/calc.js';
+
+/** @param {ReturnType<typeof buildRows>} rows @param {number} level */
+function row(rows, level) {
+  const r = rows.find((x) => x.level === level);
+  assert.ok(r, `no row for level ${level}`);
+  return r;
+}
+
+test('yellow 125, gray 145: per-level rows', () => {
+  const rows = buildRows(125, 145);
+  assert.equal(rows.length, 21);
+  assert.equal(rows[0].level, 125);
+  assert.equal(rows.at(-1)?.level, 145);
+
+  const r125 = row(rows, 125);
+  assert.equal(formatChance(r125.chance), '100%');
+  assert.equal(formatAttempts(r125.attempts), '1.00');
+  assert.equal(r125.band, 'yellow');
+
+  const r135 = row(rows, 135);
+  assert.equal(formatChance(r135.chance), '50%');
+  assert.equal(formatAttempts(r135.attempts), '2.00');
+  assert.equal(r135.band, 'green');
+
+  const r144 = row(rows, 144);
+  assert.equal(formatChance(r144.chance), '5%');
+  assert.equal(formatAttempts(r144.attempts), '20.00');
+  assert.equal(r144.band, 'green');
+
+  const r145 = row(rows, 145);
+  assert.equal(formatChance(r145.chance), '0%');
+  assert.equal(r145.attempts, null);
+  assert.equal(formatAttempts(r145.attempts), '—');
+  assert.equal(r145.band, 'gray');
+
+  assert.equal(row(rows, 134).band, 'yellow'); // 55%
+});
+
+test('yellow 125, gray 145: totals', () => {
+  assert.deepEqual(totals(buildRows(125, 145)), { yellow: 14, green: 59, overall: 73 });
+});
+
+test('yellow 5, gray 10: totals', () => {
+  assert.deepEqual(totals(buildRows(5, 10)), { yellow: 4, green: 8, overall: 12 });
+});
+
+test('span of 1: the only craftable level is a guaranteed yellow', () => {
+  const rows = buildRows(10, 11);
+  assert.equal(rows.length, 2);
+  assert.equal(row(rows, 10).band, 'yellow');
+  assert.deepEqual(totals(rows), { yellow: 1, green: 0, overall: 1 });
+});
+
+test('span of 2: the 50% level is green', () => {
+  const rows = buildRows(10, 12);
+  assert.equal(row(rows, 11).band, 'green');
+  assert.deepEqual(totals(rows), { yellow: 1, green: 2, overall: 3 });
+});
+
+test('span of 4: an exact whole-number band total is not bumped up', () => {
+  // Green is 4/2 + 4/1 = 6 exactly.
+  assert.deepEqual(totals(buildRows(10, 14)), { yellow: 3, green: 6, overall: 9 });
+});
+
+test('totals: overall is always the sum of the rounded bands', () => {
+  for (let span = 1; span <= 100; span++) {
+    const t = totals(buildRows(1, 1 + span));
+    assert.equal(t.overall, t.yellow + t.green, `span ${span}`);
+  }
+});
+
+test('formatChance: one decimal when not whole', () => {
+  assert.equal(formatChance(1 / 7), '14.3%');
+  assert.equal(formatChance(2 / 3), '66.7%');
+  assert.equal(formatChance(0.55), '55%');
+});
+
+test('validate: accepts whole numbers, trims whitespace', () => {
+  assert.deepEqual(validate(' 125 ', '145'), { ok: true, yellow: 125, gray: 145 });
+});
+
+test('validate: both blank is the neutral empty state', () => {
+  const v = validate('', '  ');
+  assert.equal(v.ok, false);
+  assert.equal(!v.ok && v.kind, 'empty');
+});
+
+test('validate: rejects bad input with a message', () => {
+  const cases = [
+    ['125', ''],
+    ['', '145'],
+    ['145', '125'],
+    ['125', '125'],
+    ['12.5', '145'],
+    ['125', '14e1'],
+    ['abc', '145'],
+    ['-5', '10'],
+    ['0', '10'],
+    ['125', String(MAX_LEVEL + 1)],
+  ];
+  for (const [y, g] of cases) {
+    const v = validate(y, g);
+    assert.equal(v.ok, false, `${y}/${g} should be invalid`);
+    assert.ok(!v.ok && v.kind === 'invalid' && v.message.length > 0, `${y}/${g} message`);
+  }
+});

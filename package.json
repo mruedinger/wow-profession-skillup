@@ -1,0 +1,8 @@
+{
+  "name": "wow-profession-skillup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
