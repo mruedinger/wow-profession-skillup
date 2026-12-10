@@ -3,6 +3,8 @@
 WoW Profession Skillup calculates the chance of a skill-up and the average attempts
 needed to gain each profession level in World of Warcraft: Forever.
 
+**Live site:** https://mruedinger.github.io/wow-profession-skillup/
+
 ## How it works
 
 Every recipe and gathering node has a **yellow** level, where skill-ups start getting

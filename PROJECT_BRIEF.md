@@ -41,6 +41,9 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - **Free services only.**
 - **Tech stack:**
   - **No build step.** The repo is the site; Pages serves it straight from `main`. Nothing to compile or deploy.
+  - **Site location:** the repo root, deployed by Pages' built-in branch deploy on every push to `main`.
+    `.nojekyll` makes Pages serve files as they are, without running them through Jekyll.
+    Live at https://mruedinger.github.io/wow-profession-skillup/.
   - **Frontend:** plain HTML, CSS, and JavaScript using native ES modules, with no framework and no runtime dependencies.
     The UI is a form, a table, and a search box, and plain JS handles all three.
   - **Game data:** JSON files in the repo, loaded from the site itself. A few thousand recipes is small enough to ship whole.
@@ -65,4 +68,3 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - **Automated refresh mechanics (unverified):** whether wago.tools has Forever builds at a stable URL a script can download,
   and whether a commit made with the workflow's built-in token (`GITHUB_TOKEN`) triggers a Pages rebuild when Pages serves from the branch.
   If it doesn't, the workflow can start the Pages build itself.
-- **Site location:** Pages without a build serves from the repo root or `/docs`. Leaning toward the root plus a `.nojekyll` file (#2).
