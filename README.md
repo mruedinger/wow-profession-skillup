@@ -1,0 +1,31 @@
+# WoW Profession Skillup
+
+WoW Profession Skillup calculates the chance of a skill-up and the average attempts
+needed to gain each profession level in World of Warcraft: Forever.
+
+## How it works
+
+Every recipe and gathering node has a **yellow** level, where skill-ups start getting
+less likely, and a **gray** level, where they stop. Between the two, the chance of a
+skill-up at your current level is:
+
+```
+chance = (gray - current) / (gray - yellow)
+average attempts = 1 / chance
+```
+
+At the yellow level a skill-up is guaranteed. The chance drops linearly to zero at gray.
+The game shows a recipe as green once the chance is 50% or less. That's only a visual
+cue; it doesn't change the formula.
+
+Enter a yellow and gray level and the calculator lists every skill level in between,
+with the chance of a skill-up and the average attempts needed.
+
+## Status
+
+Early. The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
+
+## License
+
+[MIT](LICENSE). World of Warcraft is a trademark of Blizzard Entertainment. This
+project is a fan-made tool and isn't affiliated with or endorsed by Blizzard.

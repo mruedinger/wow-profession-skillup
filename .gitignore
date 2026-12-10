@@ -1,0 +1,11 @@
+# os
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# scratch
+tmp/
