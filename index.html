@@ -5,20 +5,68 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WoW Profession Skillup</title>
   <meta name="description" content="Skill-up chance and average attempts for every profession level in World of Warcraft: Forever.">
-  <style>
-    :root { color-scheme: light dark; }
-    body {
-      font-family: system-ui, sans-serif;
-      max-width: 40rem;
-      margin: 0 auto;
-      padding: 2rem 1rem;
-      line-height: 1.5;
-    }
-  </style>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <h1>WoW Profession Skillup</h1>
-  <p>Skill-up chance and average attempts for every profession level in World of Warcraft: Forever.</p>
-  <p>Coming soon. Follow along on <a href="https://github.com/mruedinger/wow-profession-skillup">GitHub</a>.</p>
+  <header>
+    <h1>WoW Profession Skillup</h1>
+    <p class="tagline">Skill-up chance and average attempts per level, for World of Warcraft: Forever.</p>
+  </header>
+
+  <main>
+    <form id="levels" class="levels" autocomplete="off" novalidate>
+      <label class="field field-yellow">
+        <span>Yellow</span>
+        <input id="yellow" name="yellow" type="text" inputmode="numeric" placeholder="e.g. 125"
+               aria-describedby="status">
+      </label>
+      <label class="field field-gray">
+        <span>Gray</span>
+        <input id="gray" name="gray" type="text" inputmode="numeric" placeholder="e.g. 145"
+               aria-describedby="status">
+      </label>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section id="results" class="results" hidden>
+      <h2 class="visually-hidden">Average attempts</h2>
+      <div class="totals">
+        <div class="total total-yellow">
+          <span class="total-label">Yellow</span>
+          <span id="total-yellow" class="total-value"></span>
+        </div>
+        <div class="total total-green">
+          <span class="total-label">Green</span>
+          <span id="total-green" class="total-value"></span>
+        </div>
+        <div class="total total-overall">
+          <span class="total-label">Total</span>
+          <span id="total-overall" class="total-value"></span>
+        </div>
+      </div>
+      <p id="summary" class="summary"></p>
+
+      <table class="levels-table">
+        <caption class="visually-hidden">Skill-up chance and average attempts at each level</caption>
+        <thead>
+          <tr>
+            <th scope="col">Skill</th>
+            <th scope="col">Chance</th>
+            <th scope="col">Avg. attempts</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Chance = (gray − skill) ÷ (gray − yellow). Totals are rounded up.
+      <a href="https://github.com/mruedinger/wow-profession-skillup">GitHub</a>
+    </p>
+  </footer>
 </body>
 </html>
