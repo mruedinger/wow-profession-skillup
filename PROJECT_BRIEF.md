@@ -36,9 +36,24 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - **Forever only** for now.
 - **Hosting:** GitHub Pages. Static files only: no backend, no secrets, no runtime calls to third-party sites. Any game data is bundled with the site.
 - **Branching:** `main` is live. Work happens on feature branches merged by PR.
+  Exception: the automated data refresh commits data-only changes directly to `main`.
 - **No gold costs** (see Out of scope).
 - **Free services only.**
-- **Tech stack:** undecided until code iteration starts.
+- **Tech stack:**
+  - **No build step.** The repo is the site; Pages serves it straight from `main`. Nothing to compile or deploy.
+  - **Frontend:** plain HTML, CSS, and JavaScript using native ES modules, with no framework and no runtime dependencies.
+    The UI is a form, a table, and a search box, and plain JS handles all three.
+  - **Game data:** JSON files in the repo, loaded from the site itself. A few thousand recipes is small enough to ship whole.
+  - **Search:** filter the data in memory in plain JS. It's instant at this size, so a library would be dead weight.
+  - **Data refresh:** a Node script, run by a scheduled GitHub Actions workflow (weekly, and on demand).
+    It's fully automatic: if the data has changed and passes basic sanity checks, the workflow commits it to `main`.
+    If a check fails, the run fails and the current data stays live. Nobody reviews the change, which is fine at these stakes.
+  - **Tests:** Node's built-in runner (`node --test`), covering the basic calculator math and its edge cases.
+    It needs no packages, and a GitHub Actions workflow runs it on every PR.
+  - **Type checking (optional):** add `// @ts-check` and JSDoc comments where they help. Editors flag mistakes and nothing gets compiled.
+- **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
+  Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
+  A bad data refresh must leave the tool usable.
 
 ## Open questions
 - **Data source for recipe levels.** Leading candidate: the Forever game client's own tables, via wago.tools
@@ -47,3 +62,7 @@ With yellow level `y`, gray level `g`, and current level `c`:
   so check against in-game spot checks before relying on it.
 - **Gathering nodes:** these aren't in the recipe tables, and Forever's yellow/gray rule for herbs and ore is unconfirmed.
 - **Fishing, skinning, disenchanting:** each has its own rules, and some may not fit the yellow/gray formula at all.
+- **Automated refresh mechanics (unverified):** whether wago.tools has Forever builds at a stable URL a script can download,
+  and whether a commit made with the workflow's built-in token (`GITHUB_TOKEN`) triggers a Pages rebuild when Pages serves from the branch.
+  If it doesn't, the workflow can start the Pages build itself.
+- **Site location:** Pages without a build serves from the repo root or `/docs`. Leaning toward the root plus a `.nojekyll` file (#2).
