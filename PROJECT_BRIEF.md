@@ -90,7 +90,11 @@ With yellow level `y`, gray level `g`, and current level `c`:
   spells with no name (ones Forever removed, such as the original healing potions), and exact duplicates.
   Forever differs a lot from Classic Era: about 950 recipes are new and about 600 have different levels.
   Some Forever-only recipes may not be in the live game yet; the client data can't tell.
-  The server may override client values, so entries are spot-checked in game.
+  Verification: three recipes per profession matched Wowhead's Forever data, and several differ from Classic and Retail there.
+  Wowhead is datamined from the same client, so this confirms the extraction, not that the server uses the same values.
+  The game never shows the numbers, but recipe colours come from the server's values. When a recipe's colour in game
+  doesn't match the tool's band at the same skill level, especially at a band edge, that points to a server override.
+  This is checked opportunistically, for whichever professions and levels are at hand.
 - **Disenchanting** is one entry, Disenchant, yellow 20 and gray 60, from the same table. Checked in game.
 - **Recipe search:** matches every word of the query against the name or profession, ignoring case and punctuation.
   Names starting with the query rank first. Results show profession and yellow/gray, so duplicate names can be told apart.
