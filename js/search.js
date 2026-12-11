@@ -6,6 +6,7 @@
  * @property {number} id  Spell ID in Forever's client data.
  * @property {string} name
  * @property {string} profession
+ * @property {number} [orange]  Level it's learned at, when known; never above yellow.
  * @property {number} yellow
  * @property {number} gray
  */

@@ -19,7 +19,8 @@ async function loadRecipes() {
   const ok = Array.isArray(data?.recipes) && data.recipes.length > 0 && data.recipes.every(
     /** @param {any} r */
     (r) => typeof r.name === 'string' && typeof r.profession === 'string'
-      && Number.isInteger(r.yellow) && Number.isInteger(r.gray) && r.yellow >= 1 && r.gray >= r.yellow,
+      && Number.isInteger(r.yellow) && Number.isInteger(r.gray) && r.yellow >= 1 && r.gray >= r.yellow
+      && (r.orange === undefined || (Number.isInteger(r.orange) && r.orange >= 1 && r.orange <= r.yellow)),
   );
   if (!ok) throw new Error(`${DATA_URL}: unexpected format`);
   return { build: String(data.build ?? ''), recipes: data.recipes };
@@ -113,14 +114,17 @@ export function initPicker({ onSelect, onDeselect, savedId, stillMatches }) {
       prof.textContent = r.profession;
       const levels = document.createElement('span');
       levels.className = 'result-levels';
-      for (const [band, level] of /** @type {const} */ ([['yellow', r.yellow], ['gray', r.gray]])) {
+      /** @type {[string, number][]} */
+      const bands = [['yellow', r.yellow], ['gray', r.gray]];
+      if (r.orange !== undefined) bands.unshift(['orange', r.orange]);
+      for (const [band, level] of bands) {
         const b = document.createElement('b');
         b.className = `lv-${band}`;
         b.textContent = String(level);
         b.title = band;
         levels.append(b);
       }
-      levels.setAttribute('aria-label', `yellow ${r.yellow}, gray ${r.gray}`);
+      levels.setAttribute('aria-label', bands.map(([band, level]) => `${band} ${level}`).join(', '));
       li.append(name, levels, prof);
       // pointerdown + preventDefault keeps focus in the input, so blur doesn't close the list first.
       li.addEventListener('pointerdown', (e) => e.preventDefault());

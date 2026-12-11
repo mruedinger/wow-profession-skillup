@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validate, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
+  validate, validateOrange, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
 } from '../js/calc.js';
 
 /** @param {ReturnType<typeof buildRows>} rows @param {number} level */
@@ -42,29 +42,29 @@ test('yellow 125, gray 145: per-level rows', () => {
 });
 
 test('yellow 125, gray 145: totals', () => {
-  assert.deepEqual(totals(buildRows(125, 145)), { yellow: 14, green: 59, overall: 73 });
+  assert.deepEqual(totals(buildRows(125, 145)), { orange: 0, yellow: 14, green: 59, overall: 73 });
 });
 
 test('yellow 5, gray 10: totals', () => {
-  assert.deepEqual(totals(buildRows(5, 10)), { yellow: 4, green: 8, overall: 12 });
+  assert.deepEqual(totals(buildRows(5, 10)), { orange: 0, yellow: 4, green: 8, overall: 12 });
 });
 
 test('span of 1: the only craftable level is a guaranteed yellow', () => {
   const rows = buildRows(10, 11);
   assert.equal(rows.length, 2);
   assert.equal(row(rows, 10).band, 'yellow');
-  assert.deepEqual(totals(rows), { yellow: 1, green: 0, overall: 1 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 1, green: 0, overall: 1 });
 });
 
 test('span of 2: the 50% level is green', () => {
   const rows = buildRows(10, 12);
   assert.equal(row(rows, 11).band, 'green');
-  assert.deepEqual(totals(rows), { yellow: 1, green: 2, overall: 3 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 1, green: 2, overall: 3 });
 });
 
 test('span of 4: an exact whole-number band total is not bumped up', () => {
   // Green is 4/2 + 4/1 = 6 exactly.
-  assert.deepEqual(totals(buildRows(10, 14)), { yellow: 3, green: 6, overall: 9 });
+  assert.deepEqual(totals(buildRows(10, 14)), { orange: 0, yellow: 3, green: 6, overall: 9 });
 });
 
 test('totals: overall is always the sum of the rounded bands', () => {
@@ -114,10 +114,9 @@ test('yellow equal to gray: valid, one gray row, nothing to do', () => {
   const rows = buildRows(165, 165);
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0], { level: 165, chance: 0, attempts: null, band: 'gray' });
-  assert.deepEqual(totals(rows), { yellow: 0, green: 0, overall: 0 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 0, green: 0, overall: 0 });
   assert.deepEqual(runningTotals(rows), [null]);
   assert.deepEqual(validateCurrent('165', 165, 165), { from: 165, message: null });
-  assert.equal(validateCurrent('164', 165, 165).from, 165);
 });
 
 test('validateCurrent: blank or in range sets the start level', () => {
@@ -128,14 +127,74 @@ test('validateCurrent: blank or in range sets the start level', () => {
   assert.deepEqual(validateCurrent('145', 125, 145), { from: 145, message: null });
 });
 
-test('validateCurrent: out of range or junk falls back to yellow with a message', () => {
-  for (const raw of ['124', '0', '146', '9999', '13.5', 'abc', '-130']) {
+test('validateCurrent: past gray or junk falls back to yellow with a message', () => {
+  for (const raw of ['0', '146', '9999', '13.5', 'abc', '-130']) {
     const c = validateCurrent(raw, 125, 145);
     assert.equal(c.from, 125, raw);
     assert.ok(c.message && c.message.length > 0, `${raw} message`);
   }
-  assert.match(/** @type {string} */ (validateCurrent('124', 125, 145).message), /below yellow/);
   assert.match(/** @type {string} */ (validateCurrent('146', 125, 145).message), /past gray/);
+});
+
+test('validateCurrent: below yellow starts there, with no orange level known', () => {
+  assert.deepEqual(validateCurrent('124', 125, 145), { from: 124, message: null });
+  assert.deepEqual(validateCurrent('1', 125, 145), { from: 1, message: null });
+});
+
+test('validateCurrent: with an orange level, blank starts at orange and below orange falls back to it', () => {
+  assert.deepEqual(validateCurrent('', 125, 145, 100), { from: 100, message: null });
+  assert.deepEqual(validateCurrent('110', 125, 145, 100), { from: 110, message: null });
+  assert.deepEqual(validateCurrent('100', 125, 145, 100), { from: 100, message: null });
+  const below = validateCurrent('99', 125, 145, 100);
+  assert.equal(below.from, 100);
+  assert.match(/** @type {string} */ (below.message), /below orange/);
+  assert.equal(validateCurrent('146', 125, 145, 100).from, 100);
+});
+
+test('validateOrange: blank is unknown; whole numbers up to yellow are kept', () => {
+  assert.deepEqual(validateOrange('', 125), { orange: null, message: null });
+  assert.deepEqual(validateOrange(' 75 ', 125), { orange: 75, message: null });
+  assert.deepEqual(validateOrange('1', 125), { orange: 1, message: null });
+  assert.deepEqual(validateOrange('125', 125), { orange: 125, message: null });
+});
+
+test('validateOrange: junk or above yellow is ignored with a message', () => {
+  for (const raw of ['0', '126', '7.5', 'abc', '-5']) {
+    const o = validateOrange(raw, 125);
+    assert.equal(o.orange, null, raw);
+    assert.ok(o.message && o.message.length > 0, `${raw} message`);
+  }
+  assert.match(/** @type {string} */ (validateOrange('126', 125).message), /above yellow/);
+});
+
+test('orange levels: a guaranteed skill-up each, then the usual bands', () => {
+  // Westfall Stew: orange 75, yellow 115, gray 155.
+  const rows = buildRows(115, 155, 75);
+  assert.equal(rows.length, 81);
+  assert.deepEqual(rows[0], { level: 75, chance: 1, attempts: 1, band: 'orange' });
+  assert.deepEqual(row(rows, 114), { level: 114, chance: 1, attempts: 1, band: 'orange' });
+  assert.equal(row(rows, 115).band, 'yellow');
+  assert.equal(formatChance(row(rows, 115).chance), '100%');
+  assert.equal(row(rows, 135).band, 'green');
+  const yellowOnly = totals(buildRows(115, 155));
+  assert.deepEqual(totals(rows), {
+    orange: 40, yellow: yellowOnly.yellow, green: yellowOnly.green, overall: 40 + yellowOnly.overall,
+  });
+});
+
+test('orange levels: running total counts one per level, then carries on', () => {
+  const rows = buildRows(125, 145, 120);
+  const run = runningTotals(rows);
+  assert.deepEqual(run.slice(0, 6), [1, 2, 3, 4, 5, 6]); // 120–124 orange, then 125 is a sure yellow
+  assert.equal(run.at(-2), 5 + 73);
+  assert.equal(run.at(-1), null);
+});
+
+test('yellow equal to gray, with orange below: orange rows then gray', () => {
+  const rows = buildRows(165, 165, 160);
+  assert.deepEqual(rows.map((r) => r.band), ['orange', 'orange', 'orange', 'orange', 'orange', 'gray']);
+  assert.deepEqual(totals(rows), { orange: 5, yellow: 0, green: 0, overall: 5 });
+  assert.deepEqual(runningTotals(rows), [1, 2, 3, 4, 5, null]);
 });
 
 test('buildRows from a current level: bands still use the full range', () => {
@@ -147,23 +206,24 @@ test('buildRows from a current level: bands still use the full range', () => {
   assert.equal(formatChance(row(rows, 130).chance), '75%');
 });
 
-test('buildRows rejects a start level outside yellow to gray', () => {
-  assert.throws(() => buildRows(125, 145, 124), RangeError);
+test('buildRows rejects a start level below 1 or past gray', () => {
+  assert.throws(() => buildRows(125, 145, 0), RangeError);
   assert.throws(() => buildRows(125, 145, 146), RangeError);
+  assert.throws(() => buildRows(125, 145, 12.5), RangeError);
 });
 
 test('current at gray: one gray row and nothing to do', () => {
   const rows = buildRows(125, 145, 145);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].band, 'gray');
-  assert.deepEqual(totals(rows), { yellow: 0, green: 0, overall: 0 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 0, green: 0, overall: 0 });
   assert.deepEqual(runningTotals(rows), [null]);
 });
 
 test('yellow 125, gray 145 from 130: totals and running totals', () => {
   // Yellow 20/15 + 20/14 + 20/13 + 20/12 + 20/11 ≈ 7.79 → 8; green 20 × H(10) ≈ 58.58 → 59.
   const rows = buildRows(125, 145, 130);
-  assert.deepEqual(totals(rows), { yellow: 8, green: 59, overall: 67 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 8, green: 59, overall: 67 });
   const run = runningTotals(rows);
   assert.equal(run[0], 2); // 1.33 rounds up
   assert.equal(run[1], 3); // 1.33 + 1.43 = 2.76
@@ -174,14 +234,14 @@ test('yellow 125, gray 145 from 130: totals and running totals', () => {
 
 test('yellow 125, gray 145 from 135: all green', () => {
   const rows = buildRows(125, 145, 135);
-  assert.deepEqual(totals(rows), { yellow: 0, green: 59, overall: 59 });
+  assert.deepEqual(totals(rows), { orange: 0, yellow: 0, green: 59, overall: 59 });
   assert.deepEqual(runningTotals(rows).slice(0, 3), [2, 5, 7]); // 2, 4.22, 6.72
 });
 
 test('running total always ends on the overall total and never decreases', () => {
-  for (let span = 1; span <= 60; span++) {
+  for (let span = 0; span <= 60; span++) {
     const gray = 100 + span;
-    for (let from = 100; from <= gray; from++) {
+    for (let from = 90; from <= gray; from++) {
       const rows = buildRows(100, gray, from);
       const run = runningTotals(rows);
       const live = run.filter((x) => x !== null);
