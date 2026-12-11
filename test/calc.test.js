@@ -95,7 +95,6 @@ test('validate: rejects bad input with a message', () => {
     ['125', ''],
     ['', '145'],
     ['145', '125'],
-    ['125', '125'],
     ['12.5', '145'],
     ['125', '14e1'],
     ['abc', '145'],
@@ -108,6 +107,17 @@ test('validate: rejects bad input with a message', () => {
     assert.equal(v.ok, false, `${y}/${g} should be invalid`);
     assert.ok(!v.ok && v.kind === 'invalid' && v.message.length > 0, `${y}/${g} message`);
   }
+});
+
+test('yellow equal to gray: valid, one gray row, nothing to do', () => {
+  assert.deepEqual(validate('165', '165'), { ok: true, yellow: 165, gray: 165 });
+  const rows = buildRows(165, 165);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], { level: 165, chance: 0, attempts: null, band: 'gray' });
+  assert.deepEqual(totals(rows), { yellow: 0, green: 0, overall: 0 });
+  assert.deepEqual(runningTotals(rows), [null]);
+  assert.deepEqual(validateCurrent('165', 165, 165), { from: 165, message: null });
+  assert.equal(validateCurrent('164', 165, 165).from, 165);
 });
 
 test('validateCurrent: blank or in range sets the start level', () => {

@@ -20,19 +20,25 @@ At the yellow level a skill-up is guaranteed. The chance drops linearly to zero 
 The game shows a recipe as green once the chance is 50% or less. That's only a visual
 cue; it doesn't change the formula.
 
-Enter a yellow and gray level and the calculator lists every skill level in between,
-with the chance of a skill-up, the average attempts needed, and a running total.
+Search for a recipe to fill in its yellow and gray levels, or type them in yourself.
+The calculator lists every skill level in between, with the chance of a skill-up,
+the average attempts needed, and a running total.
 Add your current level to see only what's left from there to gray.
+
+Recipe levels come from Forever's own game client data, via [wago.tools](https://wago.tools).
 
 ## Status
 
-The yellow/gray calculator works. Item search, materials, and other skill sources are
-still to come. The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
+The calculator and recipe search work. Materials and the orange range are still to come.
+The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
 
 ## Development
 
 No build step: the repo root is the site. Serve it locally with any static server, e.g.
 `python3 -m http.server`, and run the tests with `node --test`.
+
+`node scripts/build-data.mjs` rebuilds `data/recipes.json` from the latest Forever build
+(or pass a build number, e.g. `1.60.1.71346`).
 
 ## License
 

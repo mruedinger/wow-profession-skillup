@@ -2,6 +2,7 @@
 import {
   validate, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
 } from './calc.js';
+import { initPicker } from './picker.js';
 
 const STORAGE_KEY = 'skillup:levels';
 const DASH = '—';
@@ -68,7 +69,10 @@ function render() {
 
   const current = validateCurrent(currentInput.value, v.yellow, v.gray);
   currentInput.setAttribute('aria-invalid', String(current.message !== null));
-  setStatus(current.message ?? '', current.message !== null);
+  if (v.yellow === v.gray) {
+    // This explains more than a current-level message would; the field still shows as invalid.
+    setStatus(`Gray from ${v.gray}, so there are no yellow or green levels. Every craft below ${v.gray} is a skill-up.`, false);
+  } else setStatus(current.message ?? '', current.message !== null);
 
   const rows = buildRows(v.yellow, v.gray, current.from);
   const running = runningTotals(rows);
@@ -98,33 +102,55 @@ function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
+      recipe: picker.selected?.id ?? null,
     }));
   } catch {
     // Storage can be unavailable (private browsing, disabled); remembering is a nicety.
   }
 }
 
+/**
+ * Restores the last inputs; returns the saved recipe ID, if any.
+ * @returns {number | null}
+ */
 function restore() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (saved && typeof saved.yellow === 'string' && typeof saved.gray === 'string') {
       yellowInput.value = saved.yellow;
       grayInput.value = saved.gray;
-      // Saves from before the current-level field have no `current`.
+      // Older saves have no `current` or `recipe`.
       currentInput.value = typeof saved.current === 'string' ? saved.current : '';
+      return Number.isInteger(saved.recipe) ? saved.recipe : null;
     }
   } catch {
     // Ignore unreadable or corrupt storage.
   }
+  return null;
 }
 
 for (const input of inputs) {
   input.addEventListener('input', () => {
+    // Hand-edited levels no longer describe the selected recipe. The current level isn't tied to it.
+    if (input !== currentInput) picker.clear();
     render();
     save();
   });
 }
 el('levels').addEventListener('submit', (e) => e.preventDefault());
 
-restore();
+const savedId = restore();
 render();
+
+// Search loads its data separately: if that fails, only search turns off.
+const picker = initPicker({
+  savedId,
+  stillMatches: (r) => yellowInput.value.trim() === String(r.yellow) && grayInput.value.trim() === String(r.gray),
+  onSelect: (r) => {
+    yellowInput.value = String(r.yellow);
+    grayInput.value = String(r.gray);
+    render();
+    save();
+  },
+  onDeselect: save,
+});
