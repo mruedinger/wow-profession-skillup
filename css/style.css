@@ -67,7 +67,7 @@ body {
   border-radius: 8px;
   background: var(--panel);
   box-shadow: 0 0 0 1px #000, inset 0 0 0 1px var(--edge), 0 18px 48px #000c;
-  overflow: hidden;
+  /* No overflow: hidden here, or it clips the search results. The ends round themselves instead. */
 }
 
 /* Title bar */
@@ -76,6 +76,7 @@ body {
   text-align: center;
   background: linear-gradient(#2e251a, #221b13);
   border-bottom: 2px solid var(--frame);
+  border-radius: 6px 6px 0 0;
 }
 
 h1 {
@@ -291,6 +292,7 @@ footer {
   padding: 12px 20px;
   border-top: 1px solid var(--edge);
   background: #15120e;
+  border-radius: 0 0 6px 6px;
   color: var(--muted);
   font-size: 14px;
   text-align: center;
@@ -309,3 +311,116 @@ a:hover { color: #ffe08a; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Recipe search */
+.search { flex: 1 1 100%; }
+.field-search { --swatch: var(--label); }
+
+.search-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.search-tag {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.search-box { position: relative; }
+
+.search-box input {
+  padding-right: 46px;
+  font: 500 19px/1.2 var(--text);
+}
+
+.search-box input:disabled { opacity: 0.6; }
+
+.search-clear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  padding: 0;
+  font: 400 26px/1 var(--text);
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.search-clear:hover { color: var(--ink); }
+.search-clear:focus-visible { outline: 2px solid var(--gold); }
+
+.search-results {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 440px);
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--frame);
+  border-radius: 3px;
+  box-shadow: 0 12px 32px #000d;
+}
+
+.result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 16px;
+  padding: 7px 12px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.result:hover,
+.result[aria-selected="true"] {
+  background: #2a2218;
+  border-left-color: var(--gold);
+}
+
+.result-name { min-width: 0; }
+
+.result-prof {
+  grid-column: 1;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.result-levels {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: flex;
+  gap: 10px;
+  font: 700 16px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-yellow { color: var(--yellow); }
+.lv-gray { color: var(--gray-label); }
+
+.result-more {
+  padding: 8px 15px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.search-note {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.search-note.status-error { color: var(--error); }
+.search-note:empty { display: none; }

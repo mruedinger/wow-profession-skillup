@@ -28,6 +28,20 @@
 
     <main>
       <section class="controls">
+        <div class="field field-search search">
+          <div class="search-head">
+            <label class="field-label" for="search">Recipe</label>
+            <span id="search-tag" class="search-tag" hidden></span>
+          </div>
+          <div class="search-box">
+            <input id="search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="search-results" aria-describedby="search-note" placeholder="Loading recipes…"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <button id="search-clear" class="search-clear" type="button" aria-label="Clear recipe" hidden>×</button>
+            <ul id="search-results" class="search-results" role="listbox" aria-label="Matching recipes" hidden></ul>
+          </div>
+          <p id="search-note" class="search-note"></p>
+        </div>
         <form id="levels" class="levels" autocomplete="off" novalidate>
           <label class="field field-yellow">
             <span class="field-label">Yellow</span>
@@ -81,6 +95,8 @@
     <footer>
       <p>
         Chance = (gray − skill) ÷ (gray − yellow). Totals are rounded up.
+        Recipe levels come from Forever's game data<span id="data-build"></span>, via
+        <a href="https://wago.tools">wago.tools</a>.
         <a href="https://github.com/mruedinger/wow-profession-skillup">GitHub</a>
       </p>
     </footer>

@@ -52,8 +52,9 @@ export function validate(yellowRaw, grayRaw) {
   }
   if ('blank' in y) return { ok: false, kind: 'invalid', message: 'Enter a yellow level.' };
   if ('blank' in g) return { ok: false, kind: 'invalid', message: 'Enter a gray level.' };
-  if (g.value <= y.value) {
-    return { ok: false, kind: 'invalid', message: 'Gray level must be higher than yellow.' };
+  // Gray can equal yellow: some recipes go straight from orange to gray.
+  if (g.value < y.value) {
+    return { ok: false, kind: 'invalid', message: "Gray level can't be below yellow." };
   }
   return { ok: true, yellow: y.value, gray: g.value };
 }
@@ -86,6 +87,7 @@ export function validateCurrent(raw, yellow, gray) {
 
 /**
  * One row per skill level from `from` (default: yellow) to gray, inclusive.
+ * When yellow equals gray that's a single gray row.
  * Bands always come from the full yellow-to-gray range, so starting part-way
  * doesn't move where green begins.
  * @param {number} yellow
@@ -107,7 +109,7 @@ export function buildRows(yellow, gray, from = yellow) {
     const band = left === 0 ? 'gray' : 2 * left > span ? 'yellow' : 'green';
     rows.push({
       level,
-      chance: left / span,
+      chance: span === 0 ? 0 : left / span,
       attempts: left === 0 ? null : span / left,
       band,
     });
