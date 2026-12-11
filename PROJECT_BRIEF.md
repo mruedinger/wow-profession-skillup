@@ -69,6 +69,10 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - **Look:** a dark, framed panel styled after the in-game profession window, with WoW's yellow/green/gray difficulty colours.
   Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`
   under the SIL Open Font License so the page makes no third-party requests.
+- **Icon and link previews:** `icon.svg` (yellow, green and gray bars stepping down, on the dark panel with a gold frame)
+  is the favicon. `apple-touch-icon.png` is a 180×180 render of it for iOS, made once with ImageMagick and committed.
+  Shared links get text-only Open Graph tags (title, description), with no preview image for now.
+  `theme-color` is the frame gold rather than bright yellow, because it tints mobile browser bars as well as Discord's embed stripe.
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
   Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
   A bad data refresh must leave the tool usable.
