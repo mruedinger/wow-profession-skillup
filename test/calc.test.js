@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validate, buildRows, totals, formatChance, formatAttempts, MAX_LEVEL,
+  validate, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
 } from '../js/calc.js';
 
 /** @param {ReturnType<typeof buildRows>} rows @param {number} level */
@@ -107,5 +107,78 @@ test('validate: rejects bad input with a message', () => {
     const v = validate(y, g);
     assert.equal(v.ok, false, `${y}/${g} should be invalid`);
     assert.ok(!v.ok && v.kind === 'invalid' && v.message.length > 0, `${y}/${g} message`);
+  }
+});
+
+test('validateCurrent: blank or in range sets the start level', () => {
+  assert.deepEqual(validateCurrent('', 125, 145), { from: 125, message: null });
+  assert.deepEqual(validateCurrent('  ', 125, 145), { from: 125, message: null });
+  assert.deepEqual(validateCurrent('125', 125, 145), { from: 125, message: null });
+  assert.deepEqual(validateCurrent(' 135 ', 125, 145), { from: 135, message: null });
+  assert.deepEqual(validateCurrent('145', 125, 145), { from: 145, message: null });
+});
+
+test('validateCurrent: out of range or junk falls back to yellow with a message', () => {
+  for (const raw of ['124', '0', '146', '9999', '13.5', 'abc', '-130']) {
+    const c = validateCurrent(raw, 125, 145);
+    assert.equal(c.from, 125, raw);
+    assert.ok(c.message && c.message.length > 0, `${raw} message`);
+  }
+  assert.match(/** @type {string} */ (validateCurrent('124', 125, 145).message), /below yellow/);
+  assert.match(/** @type {string} */ (validateCurrent('146', 125, 145).message), /past gray/);
+});
+
+test('buildRows from a current level: bands still use the full range', () => {
+  const rows = buildRows(125, 145, 130);
+  assert.equal(rows.length, 16);
+  assert.equal(rows[0].level, 130);
+  assert.equal(row(rows, 134).band, 'yellow');
+  assert.equal(row(rows, 135).band, 'green');
+  assert.equal(formatChance(row(rows, 130).chance), '75%');
+});
+
+test('buildRows rejects a start level outside yellow to gray', () => {
+  assert.throws(() => buildRows(125, 145, 124), RangeError);
+  assert.throws(() => buildRows(125, 145, 146), RangeError);
+});
+
+test('current at gray: one gray row and nothing to do', () => {
+  const rows = buildRows(125, 145, 145);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].band, 'gray');
+  assert.deepEqual(totals(rows), { yellow: 0, green: 0, overall: 0 });
+  assert.deepEqual(runningTotals(rows), [null]);
+});
+
+test('yellow 125, gray 145 from 130: totals and running totals', () => {
+  // Yellow 20/15 + 20/14 + 20/13 + 20/12 + 20/11 ≈ 7.79 → 8; green 20 × H(10) ≈ 58.58 → 59.
+  const rows = buildRows(125, 145, 130);
+  assert.deepEqual(totals(rows), { yellow: 8, green: 59, overall: 67 });
+  const run = runningTotals(rows);
+  assert.equal(run[0], 2); // 1.33 rounds up
+  assert.equal(run[1], 3); // 1.33 + 1.43 = 2.76
+  assert.equal(run[5], 10); // all yellow (8) + first green level (2)
+  assert.equal(run.at(-2), 67);
+  assert.equal(run.at(-1), null);
+});
+
+test('yellow 125, gray 145 from 135: all green', () => {
+  const rows = buildRows(125, 145, 135);
+  assert.deepEqual(totals(rows), { yellow: 0, green: 59, overall: 59 });
+  assert.deepEqual(runningTotals(rows).slice(0, 3), [2, 5, 7]); // 2, 4.22, 6.72
+});
+
+test('running total always ends on the overall total and never decreases', () => {
+  for (let span = 1; span <= 60; span++) {
+    const gray = 100 + span;
+    for (let from = 100; from <= gray; from++) {
+      const rows = buildRows(100, gray, from);
+      const run = runningTotals(rows);
+      const live = run.filter((x) => x !== null);
+      assert.equal(live.at(-1) ?? 0, totals(rows).overall, `span ${span} from ${from}`);
+      for (let i = 1; i < live.length; i++) {
+        assert.ok(/** @type {number} */ (live[i]) >= /** @type {number} */ (live[i - 1]));
+      }
+    }
   }
 });

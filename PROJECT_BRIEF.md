@@ -23,6 +23,7 @@ With yellow level `y`, gray level `g`, and current level `c`:
 ## Features
 - **Calculator (MVP):** enter yellow and gray; get a table of each level from `y` to `g` with chance and average attempts.
 - **Current/target skill (optional):** limit the table and totals to the range you actually need.
+  Current level is built; a target level is still to come.
 - **Raw materials:** total materials needed for a range, from per-craft reagents × expected attempts.
 - **Item search:** find a crafted item, herb, or ore and fill in its levels automatically.
 - **Other skill sources:** fishing, skinning, disenchanting, and others that don't map to a single item or node.
@@ -55,11 +56,19 @@ With yellow level `y`, gray level `g`, and current level `c`:
     It needs no packages, and a GitHub Actions workflow runs it on every PR.
   - **Type checking (optional):** add `// @ts-check` and JSDoc comments where they help. Editors flag mistakes and nothing gets compiled.
 - **Calculator display:**
-  - Rows run from yellow to gray inclusive: yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
+  - Rows run from yellow (or the current level, if given) to gray inclusive: yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
+    Bands always come from the full yellow-to-gray range, so a current level doesn't move where green starts.
+  - **Current level** is optional. Blank shows the full range; a level from yellow to gray starts the table there.
+    Anything else (below yellow, above gray, not a whole number) shows the full range with a message saying why.
+  - A **running total** column shows average attempts so far, rounded the same way as the totals (each band rounded up, then summed),
+    so its last value always equals the overall total.
   - Chance shows as a whole percent when exact, otherwise one decimal; per-level attempts show two decimals.
   - Totals are rounded up per band (yellow, green), and the overall total is their sum, so the numbers always add up.
   - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
-  - The last inputs are kept in `localStorage`.
+  - The last inputs, current level included, are kept in `localStorage`.
+- **Look:** a dark, framed panel styled after the in-game profession window, with WoW's yellow/green/gray difficulty colours.
+  Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`
+  under the SIL Open Font License so the page makes no third-party requests.
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
   Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
   A bad data refresh must leave the tool usable.
