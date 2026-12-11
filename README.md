@@ -21,7 +21,8 @@ The game shows a recipe as green once the chance is 50% or less. That's only a v
 cue; it doesn't change the formula.
 
 Enter a yellow and gray level and the calculator lists every skill level in between,
-with the chance of a skill-up and the average attempts needed.
+with the chance of a skill-up, the average attempts needed, and a running total.
+Add your current level to see only what's left from there to gray.
 
 ## Status
 
@@ -35,5 +36,6 @@ No build step: the repo root is the site. Serve it locally with any static serve
 
 ## License
 
-[MIT](LICENSE). World of Warcraft is a trademark of Blizzard Entertainment. This
+[MIT](LICENSE). The bundled Cinzel and Alegreya Sans fonts are under the
+[SIL Open Font License](fonts/OFL-cinzel.txt). World of Warcraft is a trademark of Blizzard Entertainment. This
 project is a fan-made tool and isn't affiliated with or endorsed by Blizzard.

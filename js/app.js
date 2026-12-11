@@ -1,16 +1,56 @@
 // @ts-check
-import { validate, buildRows, totals, formatChance, formatAttempts } from './calc.js';
+import {
+  validate, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
+} from './calc.js';
 
 const STORAGE_KEY = 'skillup:levels';
+const DASH = '—';
 
 /** @param {string} id */
 const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 const yellowInput = /** @type {HTMLInputElement} */ (el('yellow'));
 const grayInput = /** @type {HTMLInputElement} */ (el('gray'));
+const currentInput = /** @type {HTMLInputElement} */ (el('current'));
+const inputs = [yellowInput, grayInput, currentInput];
 const status = el('status');
-const results = el('results');
 const tbody = el('rows');
+
+/**
+ * @param {string} text
+ * @param {boolean} isError
+ */
+function setStatus(text, isError) {
+  status.textContent = text;
+  status.classList.toggle('status-error', isError);
+}
+
+/**
+ * Fills the headline, band totals and split bar; dashes when there's nothing to show.
+ * @param {{ yellow: number, green: number, overall: number } | null} t
+ * @param {string} range
+ */
+function setTotals(t, range) {
+  el('total-overall').textContent = t ? String(t.overall) : DASH;
+  el('total-yellow').textContent = t ? String(t.yellow) : DASH;
+  el('total-green').textContent = t ? String(t.green) : DASH;
+  el('range').textContent = range;
+  /** @param {number} n */
+  const share = (n) => (t && t.overall ? `${(n / t.overall) * 100}%` : '0');
+  el('share-yellow').style.width = share(t?.yellow ?? 0);
+  el('share-green').style.width = share(t?.green ?? 0);
+}
+
+/**
+ * @param {string} className
+ * @param {string} text
+ */
+function cell(className, text) {
+  const td = document.createElement('td');
+  if (className) td.className = className;
+  td.textContent = text;
+  return td;
+}
 
 function render() {
   const v = validate(yellowInput.value, grayInput.value);
@@ -19,45 +59,46 @@ function render() {
   grayInput.setAttribute('aria-invalid', String(invalid));
 
   if (!v.ok) {
-    status.textContent = v.message;
-    status.classList.toggle('status-error', invalid);
-    results.hidden = true;
+    currentInput.setAttribute('aria-invalid', 'false');
+    setStatus(v.message, invalid);
+    setTotals(null, DASH);
     tbody.replaceChildren();
     return;
   }
 
-  status.textContent = '';
-  status.classList.remove('status-error');
+  const current = validateCurrent(currentInput.value, v.yellow, v.gray);
+  currentInput.setAttribute('aria-invalid', String(current.message !== null));
+  setStatus(current.message ?? '', current.message !== null);
 
-  const rows = buildRows(v.yellow, v.gray);
-  const t = totals(rows);
-  el('total-yellow').textContent = String(t.yellow);
-  el('total-green').textContent = String(t.green);
-  el('total-overall').textContent = String(t.overall);
-  el('summary').textContent = `Average attempts to go from ${v.yellow} to ${v.gray}.`;
+  const rows = buildRows(v.yellow, v.gray, current.from);
+  const running = runningTotals(rows);
+  const ups = v.gray - current.from;
+  setTotals(totals(rows), `${current.from} to ${v.gray} · ${ups} skill-up${ups === 1 ? '' : 's'}`);
 
-  tbody.replaceChildren(...rows.map((r) => {
+  tbody.replaceChildren(...rows.map((r, i) => {
     const tr = document.createElement('tr');
     tr.className = `band-${r.band}`;
-    const level = document.createElement('td');
-    level.textContent = String(r.level);
+    const level = cell('level', String(r.level));
     const band = document.createElement('span');
     band.className = 'visually-hidden';
     band.textContent = ` (${r.band})`;
     level.append(band);
-    const chance = document.createElement('td');
-    chance.textContent = formatChance(r.chance);
-    const attempts = document.createElement('td');
-    attempts.textContent = formatAttempts(r.attempts);
-    tr.append(level, chance, attempts);
+    const run = running[i];
+    tr.append(
+      level,
+      cell('', formatChance(r.chance)),
+      cell('', formatAttempts(r.attempts)),
+      cell('running', run === null ? DASH : String(run)),
+    );
     return tr;
   }));
-  results.hidden = false;
 }
 
 function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ yellow: yellowInput.value, gray: grayInput.value }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
+    }));
   } catch {
     // Storage can be unavailable (private browsing, disabled); remembering is a nicety.
   }
@@ -69,13 +110,15 @@ function restore() {
     if (saved && typeof saved.yellow === 'string' && typeof saved.gray === 'string') {
       yellowInput.value = saved.yellow;
       grayInput.value = saved.gray;
+      // Saves from before the current-level field have no `current`.
+      currentInput.value = typeof saved.current === 'string' ? saved.current : '';
     }
   } catch {
     // Ignore unreadable or corrupt storage.
   }
 }
 
-for (const input of [yellowInput, grayInput]) {
+for (const input of inputs) {
   input.addEventListener('input', () => {
     render();
     save();

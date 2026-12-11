@@ -59,16 +59,48 @@ export function validate(yellowRaw, grayRaw) {
 }
 
 /**
- * One row per skill level from yellow to gray, inclusive.
+ * Checks the optional current-level input against a valid yellow/gray pair.
+ * Blank, or anything outside yellow to gray, starts the table at yellow;
+ * a rejected value also returns a message saying why.
+ * @param {string} raw
  * @param {number} yellow
  * @param {number} gray
+ * @returns {{ from: number, message: string | null }}
+ */
+export function validateCurrent(raw, yellow, gray) {
+  const text = raw.trim();
+  if (text === '') return { from: yellow, message: null };
+  const full = 'Showing the full range.';
+  if (!/^\d+$/.test(text)) {
+    return { from: yellow, message: `Current level must be a whole number. ${full}` };
+  }
+  const value = Number(text);
+  if (value < yellow) {
+    return { from: yellow, message: `Current level ${value} is below yellow, where a skill-up is guaranteed. ${full}` };
+  }
+  if (value > gray) {
+    return { from: yellow, message: `Current level ${value} is past gray, so this gives no skill-ups. ${full}` };
+  }
+  return { from: value, message: null };
+}
+
+/**
+ * One row per skill level from `from` (default: yellow) to gray, inclusive.
+ * Bands always come from the full yellow-to-gray range, so starting part-way
+ * doesn't move where green begins.
+ * @param {number} yellow
+ * @param {number} gray
+ * @param {number} [from]  Starting level, from yellow to gray.
  * @returns {Row[]}
  */
-export function buildRows(yellow, gray) {
+export function buildRows(yellow, gray, from = yellow) {
+  if (from < yellow || from > gray) {
+    throw new RangeError(`from (${from}) must be between yellow (${yellow}) and gray (${gray})`);
+  }
   const span = gray - yellow;
   /** @type {Row[]} */
   const rows = [];
-  for (let level = yellow; level <= gray; level++) {
+  for (let level = from; level <= gray; level++) {
     const left = gray - level;
     /** @type {Band} */
     // Compare integers so exactly 50% is reliably green.
@@ -106,6 +138,24 @@ export function totals(rows) {
   const y = ceilClean(yellow);
   const g = ceilClean(green);
   return { yellow: y, green: g, overall: y + g };
+}
+
+/**
+ * Average attempts so far at each row, rounded the same way as `totals`
+ * (each band rounded up, then summed), so the last one equals the overall total.
+ * Null at gray.
+ * @param {Row[]} rows
+ * @returns {(number | null)[]}
+ */
+export function runningTotals(rows) {
+  let yellow = 0;
+  let green = 0;
+  return rows.map((row) => {
+    if (row.attempts === null) return null;
+    if (row.band === 'yellow') yellow += row.attempts;
+    else green += row.attempts;
+    return ceilClean(yellow) + ceilClean(green);
+  });
 }
 
 /**
