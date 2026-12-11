@@ -43,6 +43,7 @@
   --error: #ff8a78;
   --error-edge: #e05a47;
 
+  --orange: #ff8040;
   --yellow: #ffd100;
   --green: #40bf40;
   --gray: #8a8a8a;
@@ -119,6 +120,7 @@ h1 {
   color: var(--swatch);
 }
 
+.field-orange { --swatch: var(--orange); }
 .field-yellow { --swatch: var(--yellow); }
 .field-gray { --swatch: var(--gray-label); }
 .field-current { --swatch: var(--label); }
@@ -178,7 +180,7 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
 
 .status-error { color: var(--error); }
 
-/* Yellow/green split */
+/* Orange/yellow/green split */
 .split {
   padding: 14px 20px 18px;
   border-bottom: 1px solid var(--edge);
@@ -195,6 +197,8 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
 }
 
 .split-labels b { font: 700 17px var(--display); }
+.split-counts { display: flex; gap: 16px; }
+.split-orange-value { color: var(--orange); }
 .split-yellow-value { color: var(--yellow); }
 .split-green-value { color: var(--green); }
 
@@ -208,6 +212,7 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   overflow: hidden;
 }
 
+.split-orange { width: 0; background: linear-gradient(#ff9a66, #d9602a); }
 .split-yellow { width: 0; background: linear-gradient(#ffe45c, #d9b000); }
 .split-green { width: 0; background: linear-gradient(#5fd35f, #2e9a2e); }
 
@@ -254,6 +259,7 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   color: var(--label);
 }
 
+.band-orange { --band: var(--orange); }
 .band-yellow { --band: var(--yellow); }
 .band-green { --band: var(--green); }
 .band-gray { --band: var(--gray); color: var(--gray); }
@@ -273,9 +279,13 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   }
   .headline-value { font-size: 36px; }
 
-  /* Range on its own line, then yellow left and green right. */
+  /* Four fields across a phone: tighter padding so "optional" still fits. */
+  .levels input { padding-inline: 8px; }
+
+  /* Range on its own line, then the band counts spread across. */
   .split { padding-inline: 14px; }
-  #range { order: -1; flex-basis: 100%; text-align: center; }
+  #range { flex-basis: 100%; text-align: center; }
+  .split-counts { flex: 1 1 100%; justify-content: space-between; }
 
   .levels-table th,
   .levels-table td { padding-inline: 8px; }
@@ -407,6 +417,7 @@ a:hover { color: #ffe08a; }
   font-variant-numeric: tabular-nums;
 }
 
+.lv-orange { color: var(--orange); }
 .lv-yellow { color: var(--yellow); }
 .lv-gray { color: var(--gray-label); }
 

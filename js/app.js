@@ -1,6 +1,6 @@
 // @ts-check
 import {
-  validate, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
+  validate, validateOrange, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
 } from './calc.js';
 import { initPicker } from './picker.js';
 
@@ -10,10 +10,11 @@ const DASH = '—';
 /** @param {string} id */
 const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
+const orangeInput = /** @type {HTMLInputElement} */ (el('orange'));
 const yellowInput = /** @type {HTMLInputElement} */ (el('yellow'));
 const grayInput = /** @type {HTMLInputElement} */ (el('gray'));
 const currentInput = /** @type {HTMLInputElement} */ (el('current'));
-const inputs = [yellowInput, grayInput, currentInput];
+const inputs = [orangeInput, yellowInput, grayInput, currentInput];
 const status = el('status');
 const tbody = el('rows');
 
@@ -28,16 +29,20 @@ function setStatus(text, isError) {
 
 /**
  * Fills the headline, band totals and split bar; dashes when there's nothing to show.
- * @param {{ yellow: number, green: number, overall: number } | null} t
+ * The orange count only shows when there are orange levels in the table.
+ * @param {import('./calc.js').Totals | null} t
  * @param {string} range
  */
 function setTotals(t, range) {
   el('total-overall').textContent = t ? String(t.overall) : DASH;
+  el('total-orange').textContent = t ? String(t.orange) : DASH;
+  el('count-orange').hidden = !t?.orange;
   el('total-yellow').textContent = t ? String(t.yellow) : DASH;
   el('total-green').textContent = t ? String(t.green) : DASH;
   el('range').textContent = range;
   /** @param {number} n */
   const share = (n) => (t && t.overall ? `${(n / t.overall) * 100}%` : '0');
+  el('share-orange').style.width = share(t?.orange ?? 0);
   el('share-yellow').style.width = share(t?.yellow ?? 0);
   el('share-green').style.width = share(t?.green ?? 0);
 }
@@ -60,6 +65,7 @@ function render() {
   grayInput.setAttribute('aria-invalid', String(invalid));
 
   if (!v.ok) {
+    orangeInput.setAttribute('aria-invalid', 'false');
     currentInput.setAttribute('aria-invalid', 'false');
     setStatus(v.message, invalid);
     setTotals(null, DASH);
@@ -67,12 +73,18 @@ function render() {
     return;
   }
 
-  const current = validateCurrent(currentInput.value, v.yellow, v.gray);
+  const orange = validateOrange(orangeInput.value, v.yellow);
+  const current = validateCurrent(currentInput.value, v.yellow, v.gray, orange.orange);
+  orangeInput.setAttribute('aria-invalid', String(orange.message !== null));
   currentInput.setAttribute('aria-invalid', String(current.message !== null));
-  if (v.yellow === v.gray) {
-    // This explains more than a current-level message would; the field still shows as invalid.
-    setStatus(`Gray from ${v.gray}, so there are no yellow or green levels. Every craft below ${v.gray} is a skill-up.`, false);
-  } else setStatus(current.message ?? '', current.message !== null);
+  const problems = [orange.message, current.message].filter((m) => m !== null);
+  if (problems.length) setStatus(problems.join(' '), true);
+  else if (v.yellow === v.gray && current.from === v.gray) {
+    // Nothing to craft for: say why rather than show a lone gray row.
+    setStatus(orange.orange === null
+      ? `Gray from ${v.gray}, with no yellow or green levels. If it's learned below ${v.gray}, enter that as orange.`
+      : `Learned at ${v.gray} and gray from ${v.gray}, so it gives no skill-ups.`, false);
+  } else setStatus('', false);
 
   const rows = buildRows(v.yellow, v.gray, current.from);
   const running = runningTotals(rows);
@@ -101,7 +113,7 @@ function render() {
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
+      orange: orangeInput.value, yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
       recipe: picker.selected?.id ?? null,
     }));
   } catch {
@@ -119,7 +131,8 @@ function restore() {
     if (saved && typeof saved.yellow === 'string' && typeof saved.gray === 'string') {
       yellowInput.value = saved.yellow;
       grayInput.value = saved.gray;
-      // Older saves have no `current` or `recipe`.
+      // Older saves have no `orange`, `current` or `recipe`.
+      orangeInput.value = typeof saved.orange === 'string' ? saved.orange : '';
       currentInput.value = typeof saved.current === 'string' ? saved.current : '';
       return Number.isInteger(saved.recipe) ? saved.recipe : null;
     }
@@ -131,8 +144,9 @@ function restore() {
 
 for (const input of inputs) {
   input.addEventListener('input', () => {
-    // Hand-edited levels no longer describe the selected recipe. The current level isn't tied to it.
-    if (input !== currentInput) picker.clear();
+    // Hand-edited yellow or gray no longer describe the selected recipe. Orange can be filled in
+    // by hand for recipes the data has no learn level for, and the current level isn't tied to it.
+    if (input === yellowInput || input === grayInput) picker.clear();
     render();
     save();
   });
@@ -147,6 +161,7 @@ const picker = initPicker({
   savedId,
   stillMatches: (r) => yellowInput.value.trim() === String(r.yellow) && grayInput.value.trim() === String(r.gray),
   onSelect: (r) => {
+    orangeInput.value = r.orange === undefined ? '' : String(r.orange);
     yellowInput.value = String(r.yellow);
     grayInput.value = String(r.gray);
     render();

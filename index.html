@@ -43,6 +43,11 @@
           <p id="search-note" class="search-note"></p>
         </div>
         <form id="levels" class="levels" autocomplete="off" novalidate>
+          <label class="field field-orange">
+            <span class="field-label">Orange</span>
+            <input id="orange" name="orange" type="text" inputmode="numeric" placeholder="optional"
+                   aria-describedby="status">
+          </label>
           <label class="field field-yellow">
             <span class="field-label">Yellow</span>
             <input id="yellow" name="yellow" type="text" inputmode="numeric" aria-describedby="status">
@@ -66,11 +71,15 @@
 
       <section class="split" aria-label="Average attempts by band">
         <div class="split-labels">
-          <span><b id="total-yellow" class="split-yellow-value">—</b> while yellow</span>
           <span id="range">—</span>
-          <span>while green <b id="total-green" class="split-green-value">—</b></span>
+          <span class="split-counts">
+            <span id="count-orange" hidden><b id="total-orange" class="split-orange-value">—</b> orange</span>
+            <span><b id="total-yellow" class="split-yellow-value">—</b> yellow</span>
+            <span><b id="total-green" class="split-green-value">—</b> green</span>
+          </span>
         </div>
         <div class="split-bar" aria-hidden="true">
+          <div id="share-orange" class="split-orange"></div>
           <div id="share-yellow" class="split-yellow"></div>
           <div id="share-green" class="split-green"></div>
         </div>
@@ -94,9 +103,10 @@
 
     <footer>
       <p>
-        Chance = (gray − skill) ÷ (gray − yellow). Totals are rounded up.
+        Chance = (gray − skill) ÷ (gray − yellow); below yellow, every craft is a skill-up. Totals are rounded up.
         Recipe levels come from Forever's game data<span id="data-build"></span>, via
-        <a href="https://wago.tools">wago.tools</a>.
+        <a href="https://wago.tools">wago.tools</a>, and trainer learn levels from
+        <a href="https://www.wowhead.com/forever">Wowhead</a>.
         <a href="https://github.com/mruedinger/wow-profession-skillup">GitHub</a>
       </p>
     </footer>

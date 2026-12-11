@@ -18,15 +18,17 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - Skill-up chance: `p = (g - c) / (g - y)`
 - Average attempts: `1 / p`
 - Green (`p <= 50%`) is a display cue only; it doesn't affect the math.
-- Below yellow (orange) a skill-up is always guaranteed, so it doesn't need calculating.
-  Showing the orange range anyway, for planning materials, is #14.
+- Below yellow (orange) a skill-up is guaranteed: each orange level is one attempt. The orange range runs from
+  the level a recipe is learned at up to yellow, and is shown so material counts cover a recipe's whole life.
 - Some recipes have yellow equal to gray (e.g. Smelt Steel 165/165): orange until that level, then gray.
-  They have no yellow or green levels, so the calculator shows a note instead of rows.
+  Smelt Steel is also learned at 165 (Wowhead shows 165 for every colour), so it never gives a skill-up;
+  the calculator says so in a note.
 
 ## Features
 - **Calculator (MVP):** enter yellow and gray; get a table of each level from `y` to `g` with chance and average attempts.
 - **Current/target skill (optional):** limit the table and totals to the range you actually need.
   Current level is built; a target level is still to come.
+- **Orange range:** levels from where a recipe is learned up to yellow, each a guaranteed skill-up. Built (#14).
 - **Raw materials:** total materials needed for a range, from per-craft reagents × expected attempts.
 - **Recipe search:** find a recipe by name and fill in its yellow and gray levels. Built (#11).
   Covers every crafting profession (Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid,
@@ -65,18 +67,24 @@ With yellow level `y`, gray level `g`, and current level `c`:
     It needs no packages, and a GitHub Actions workflow runs it on every PR.
   - **Type checking (optional):** add `// @ts-check` and JSDoc comments where they help. Editors flag mistakes and nothing gets compiled.
 - **Calculator display:**
-  - Rows run from yellow (or the current level, if given) to gray inclusive: yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
+  - Rows run from the start level to gray inclusive: orange (below yellow, 100%), yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
     Bands always come from the full yellow-to-gray range, so a current level doesn't move where green starts.
-  - **Current level** is optional. Blank shows the full range; a level from yellow to gray starts the table there.
-    Anything else (below yellow, above gray, not a whole number) shows the full range with a message saying why.
+  - **Orange level** is optional: the level the recipe is learned at. Picking a recipe fills it from the data, or clears it
+    when the data has none; it can be typed by hand. Blank means unknown, and the table starts at yellow as before.
+    Anything not a whole number from 1 to yellow is ignored with a message. Orange equal to yellow means no orange levels.
+  - **Current level** is optional. Blank starts the table at orange (or yellow, if orange is blank); any level up to gray
+    starts it there, including below yellow, which counts those levels as orange. Below a known orange level,
+    past gray, or not a whole number shows the full range with a message saying why.
   - A **running total** column shows average attempts so far, rounded the same way as the totals (each band rounded up, then summed),
     so its last value always equals the overall total.
   - Chance shows as a whole percent when exact, otherwise one decimal; per-level attempts show two decimals.
-  - Totals are rounded up per band (yellow, green), and the overall total is their sum, so the numbers always add up.
+  - Totals are rounded up per band (yellow, green), and the overall total is their sum with the orange count (already whole),
+    so the numbers always add up. The orange count only shows when the table has orange levels.
   - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
     Gray may equal yellow (see Formula), but not be below it.
-  - The last inputs, current level included, are kept in `localStorage`.
-- **Look:** a dark, framed panel styled after the in-game profession window, with WoW's yellow/green/gray difficulty colours.
+  - The last inputs, orange and current levels included, are kept in `localStorage`.
+- **Look:** a dark, framed panel styled after the in-game profession window, with WoW's orange/yellow/green/gray difficulty colours
+  (orange is the in-game `#ff8040`).
   Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`
   under the SIL Open Font License so the page makes no third-party requests.
 - **Icon and link previews:** `icon.svg` (yellow, green and gray bars stepping down, on the dark panel with a gold frame)
@@ -95,17 +103,33 @@ With yellow level `y`, gray level `g`, and current level `c`:
   The game never shows the numbers, but recipe colours come from the server's values. When a recipe's colour in game
   doesn't match the tool's band at the same skill level, especially at a band edge, that points to a server override.
   This is checked opportunistically, for whichever professions and levels are at hand.
+- **Orange (learn) levels:** each recipe's orange level is the lowest of these that it has, kept only when it's no higher than yellow
+  (a few recipe items ask for more than the recipe's yellow; those recipes get no orange level):
+  - **Recipe items** (client data): `ItemSparse.RequiredSkillRank` of the item that teaches the recipe. The item's on-use spells,
+    via `ItemXItemEffect` and `ItemEffect`, are a "learn spell" (`SpellEffect.Effect` 36) and the recipe itself.
+    Items named "Deprecated …" or "… OLD" are skipped. Westfall Stew (75) matches Wowhead.
+  - **Trainers** (Wowhead): trainer lists are sent by the server, so the client data doesn't have them, and capturing them
+    in game isn't practical (a trainer only lists its own level range, only for a profession you have, and some are hard to reach).
+    `data/trainer-levels.json` holds Wowhead's "learned at" level for every Forever trainer recipe. This is a deliberate exception
+    to the client-data rule: Wowhead records it from players' game clients. Its yellow and gray agree with the client data for
+    every recipe but a handful of oddities, and Copper Chain Pants (15) and Coarse Sharpening Stone (40) were checked at a trainer in game.
+    Wowhead blocks scripted requests, so the file is refreshed by hand: dump Wowhead's lists in a browser and run
+    `scripts/import-trainer-levels.mjs` (steps in its header). The weekly refresh only reads the committed file.
+  - **Learned with the profession** (client data): `SkillLineAbility.AcquireMethod` 1, orange from 1 (e.g. Bolt of Linen Cloth).
+  - Not used: `SkillLineAbility.MinSkillLineRank`. It's 1 for almost every recipe, and the few early Blacksmithing values
+    disagree with the trainer in game.
+  - Coverage: about 91% of recipes. The rest, mostly endgame or new Forever recipes, can have orange typed in by hand.
+    The data build fails if fewer than 80% have one, so a bad table download can't quietly drop them.
 - **Disenchanting** is one entry, Disenchant, yellow 20 and gray 60, from the same table. Checked in game.
 - **Recipe search:** matches every word of the query against the name or profession, ignoring case and punctuation.
-  Names starting with the query rank first. Results show profession and yellow/gray, so duplicate names can be told apart.
-  Picking one fills yellow and gray and keeps the current level. The selection shows its profession and is kept
-  in `localStorage`; editing yellow or gray by hand clears it.
+  Names starting with the query rank first. Results show profession and orange/yellow/gray, so duplicate names can be told apart.
+  Picking one fills orange, yellow and gray and keeps the current level. The selection shows its profession and is kept
+  in `localStorage`; editing yellow or gray by hand clears it (editing orange doesn't, so a missing one can be typed in).
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
   Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
   A bad data refresh must leave the tool usable.
 
 ## Open questions
-- **Orange levels (#14):** where a recipe's learn level comes from. `SkillLineAbility.MinSkillLineRank` is 1 for every Forever recipe.
 - **Automated refresh mechanics:** wago.tools lists Forever builds at `/api/builds` (product `wowf`) and serves tables at
   `/db2/<table>/csv?build=<version>`, which the data script uses. Still unverified: whether a commit made with the workflow's
   built-in token (`GITHUB_TOKEN`) triggers a Pages rebuild when Pages serves from the branch.

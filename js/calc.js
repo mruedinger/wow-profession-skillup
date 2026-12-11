@@ -4,7 +4,7 @@
 /** Highest level the inputs accept. A UI guard against typos, not Forever's skill cap. */
 export const MAX_LEVEL = 999;
 
-/** @typedef {'yellow' | 'green' | 'gray'} Band */
+/** @typedef {'orange' | 'yellow' | 'green' | 'gray'} Band */
 
 /**
  * @typedef {object} Row
@@ -60,50 +60,79 @@ export function validate(yellowRaw, grayRaw) {
 }
 
 /**
- * Checks the optional current-level input against a valid yellow/gray pair.
- * Blank, or anything outside yellow to gray, starts the table at yellow;
- * a rejected value also returns a message saying why.
+ * Checks the optional orange input (the level the recipe is learned at) against a valid yellow level.
+ * Blank means unknown; a rejected value is ignored and returns a message saying why.
+ * @param {string} raw
+ * @param {number} yellow
+ * @returns {{ orange: number | null, message: string | null }}
+ */
+export function validateOrange(raw, yellow) {
+  const text = raw.trim();
+  if (text === '') return { orange: null, message: null };
+  const ignored = 'Ignoring it.';
+  if (!/^\d+$/.test(text) || Number(text) < 1) {
+    return { orange: null, message: `Orange level must be a whole number from 1 up. ${ignored}` };
+  }
+  const value = Number(text);
+  if (value > yellow) {
+    return { orange: null, message: `Orange level ${value} is above yellow. ${ignored}` };
+  }
+  return { orange: value, message: null };
+}
+
+/**
+ * Checks the optional current-level input against a valid yellow/gray pair and orange level, if known.
+ * Blank starts the table at orange, or yellow when orange is unknown. A current level below yellow
+ * starts it there, as long as it isn't below orange. Anything else falls back to the full range,
+ * with a message saying why.
  * @param {string} raw
  * @param {number} yellow
  * @param {number} gray
+ * @param {number | null} [orange]
  * @returns {{ from: number, message: string | null }}
  */
-export function validateCurrent(raw, yellow, gray) {
+export function validateCurrent(raw, yellow, gray, orange = null) {
+  const start = orange ?? yellow;
   const text = raw.trim();
-  if (text === '') return { from: yellow, message: null };
+  if (text === '') return { from: start, message: null };
   const full = 'Showing the full range.';
-  if (!/^\d+$/.test(text)) {
-    return { from: yellow, message: `Current level must be a whole number. ${full}` };
+  if (!/^\d+$/.test(text) || Number(text) < 1) {
+    return { from: start, message: `Current level must be a whole number from 1 up. ${full}` };
   }
   const value = Number(text);
-  if (value < yellow) {
-    return { from: yellow, message: `Current level ${value} is below yellow, where a skill-up is guaranteed. ${full}` };
+  if (orange !== null && value < orange) {
+    return { from: start, message: `Current level ${value} is below orange, where this recipe is learned. ${full}` };
   }
   if (value > gray) {
-    return { from: yellow, message: `Current level ${value} is past gray, so this gives no skill-ups. ${full}` };
+    return { from: start, message: `Current level ${value} is past gray, so this gives no skill-ups. ${full}` };
   }
   return { from: value, message: null };
 }
 
 /**
  * One row per skill level from `from` (default: yellow) to gray, inclusive.
- * When yellow equals gray that's a single gray row.
+ * Levels below yellow are orange: a guaranteed skill-up, one attempt each.
+ * When yellow equals gray, the only other row is gray.
  * Bands always come from the full yellow-to-gray range, so starting part-way
  * doesn't move where green begins.
  * @param {number} yellow
  * @param {number} gray
- * @param {number} [from]  Starting level, from yellow to gray.
+ * @param {number} [from]  Starting level, from 1 to gray.
  * @returns {Row[]}
  */
 export function buildRows(yellow, gray, from = yellow) {
-  if (from < yellow || from > gray) {
-    throw new RangeError(`from (${from}) must be between yellow (${yellow}) and gray (${gray})`);
+  if (!Number.isInteger(from) || from < 1 || from > gray) {
+    throw new RangeError(`from (${from}) must be a whole number from 1 to gray (${gray})`);
   }
   const span = gray - yellow;
   /** @type {Row[]} */
   const rows = [];
   for (let level = from; level <= gray; level++) {
     const left = gray - level;
+    if (level < yellow) {
+      rows.push({ level, chance: 1, attempts: 1, band: 'orange' });
+      continue;
+    }
     /** @type {Band} */
     // Compare integers so exactly 50% is reliably green.
     const band = left === 0 ? 'gray' : 2 * left > span ? 'yellow' : 'green';
@@ -125,21 +154,26 @@ function ceilClean(x) {
   return Math.max(0, Math.ceil(x - 1e-9));
 }
 
+/** @typedef {{ orange: number, yellow: number, green: number, overall: number }} Totals */
+
 /**
  * Average attempts per band, each rounded up; overall is their sum so the numbers add up.
+ * Orange is already a whole number: one attempt per level.
  * @param {Row[]} rows
- * @returns {{ yellow: number, green: number, overall: number }}
+ * @returns {Totals}
  */
 export function totals(rows) {
+  let orange = 0;
   let yellow = 0;
   let green = 0;
   for (const row of rows) {
-    if (row.band === 'yellow') yellow += /** @type {number} */ (row.attempts);
+    if (row.band === 'orange') orange += 1;
+    else if (row.band === 'yellow') yellow += /** @type {number} */ (row.attempts);
     else if (row.band === 'green') green += /** @type {number} */ (row.attempts);
   }
   const y = ceilClean(yellow);
   const g = ceilClean(green);
-  return { yellow: y, green: g, overall: y + g };
+  return { orange, yellow: y, green: g, overall: orange + y + g };
 }
 
 /**
@@ -150,13 +184,15 @@ export function totals(rows) {
  * @returns {(number | null)[]}
  */
 export function runningTotals(rows) {
+  let orange = 0;
   let yellow = 0;
   let green = 0;
   return rows.map((row) => {
     if (row.attempts === null) return null;
-    if (row.band === 'yellow') yellow += row.attempts;
+    if (row.band === 'orange') orange += 1;
+    else if (row.band === 'yellow') yellow += row.attempts;
     else green += row.attempts;
-    return ceilClean(yellow) + ceilClean(green);
+    return orange + ceilClean(yellow) + ceilClean(green);
   });
 }
 
