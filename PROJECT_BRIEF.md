@@ -29,7 +29,7 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - **Current/target skill (optional):** limit the table and totals to the range you actually need.
   Current level is built; a target level is still to come.
 - **Orange range:** levels from where a recipe is learned up to yellow, each a guaranteed skill-up. Built (#14).
-- **Raw materials:** total materials needed for a range, from per-craft reagents × expected attempts.
+- **Materials:** what a recipe needs for the range on screen, as its own reagents or traced back to raw materials. Built (#12).
 - **Recipe search:** find a recipe by name and fill in its yellow and gray levels. Built (#11).
   Covers every crafting profession (Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid,
   Leatherworking, Tailoring, and Mining's smelting), plus Disenchant.
@@ -120,13 +120,33 @@ With yellow level `y`, gray level `g`, and current level `c`:
     disagree with the trainer in game.
   - Coverage: about 91% of recipes. The rest, mostly endgame or new Forever recipes, can have orange typed in by hand.
     The data build fails if fewer than 80% have one, so a bad table download can't quietly drop them.
+- **Reagents** (client data): `SpellReagents` for what a craft uses, `ItemSparse` for item names. When duplicate recipes are
+  merged, the reagents are those of the lowest ID, which is the one kept.
+  About 20 reagents have no name in the client data, nearly all in recipes with no known way to learn them;
+  they show as "Unknown item #…" unless someone reports one.
+- **Which recipe makes a reagent:** the `crafted` list in `data/recipes.json`, built from `SpellEffect` (24, "create item").
+  - Transmutes are only used when nothing else makes the item, so gold and truesilver bars are smelted.
+  - Leather grades and essences count as raw materials. Each leather grade can be made from the one below
+    (1 Rugged Leather is 2,160 Ruined Leather Scraps), and the essence transmutes form a loop.
+    The list is `TREAT_AS_RAW` in the build script; the build fails if any other loop turns up.
+  - **Yield** (how many one craft makes) is only kept for these reagents, because it only affects how many intermediates to craft.
+    It never affects skill-ups, which come from each craft. A yield of 0 in the data is read as 1 (assumed, not checked in game),
+    and random yields (some explosives) use the average.
 - **Disenchanting** is one entry, Disenchant, yellow 20 and gray 60, from the same table. Checked in game.
 - **Recipe search:** matches every word of the query against the name or profession, ignoring case and punctuation.
   Names starting with the query rank first. Results show profession and orange/yellow/gray, so duplicate names can be told apart.
   Picking one fills orange, yellow and gray and keeps the current level. The selection shows its profession and is kept
   in `localStorage`; editing yellow or gray by hand clears it (editing orange doesn't, so a missing one can be typed in).
+- **Materials section:** sits above the level table and only shows with a recipe selected, reagents known, and skill-ups to gain.
+  - A switch picks **Reagents** or **Raw materials**; it's hidden when no reagent is crafted, and the choice is remembered.
+  - **To green** is everything needed to stop once the recipe turns green (orange + yellow attempts); **To gray** is the whole range.
+    They're running totals rather than per-band amounts because whole-craft rounding means per-band amounts wouldn't add up.
+    "To green" is left out when the range starts in green or has no green levels.
+  - Totals use the attempts on screen, so anything that changes those carries through.
+  - Raw materials also lists the crafts along the way, in crafting order. Each intermediate's need is added up across
+    the whole recipe, then rounded up to whole crafts.
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
-  Data loads separately; if it fails to load or parse, only search turns off and shows a short message.
+  Data loads separately; if it fails to load or parse, only search (and materials) turns off and shows a short message.
   A bad data refresh must leave the tool usable.
 
 ## Open questions

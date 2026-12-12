@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, itemLearnLevels, orangeLevel } from '../scripts/build-data.mjs';
+import {
+  parseCsv, itemLearnLevels, orangeLevel, reagentLists, craftedReagents, craftingLoops,
+} from '../scripts/build-data.mjs';
 import { trainerLevels } from '../scripts/import-trainer-levels.mjs';
 
 test('parseCsv: quotes, doubled quotes, commas and CRLF', () => {
@@ -50,6 +52,43 @@ test('orangeLevel: the lowest known level, only when no higher than yellow', () 
   assert.equal(orangeLevel(165, [165]), 165);
   assert.equal(orangeLevel(295, [300]), undefined);
   assert.equal(orangeLevel(100, []), undefined);
+});
+
+test('reagentLists: pairs each item with its count and skips empty slots', () => {
+  const lists = reagentLists([{ SpellID: '26085', Reagent_0: '14048', Reagent_1: '0', Reagent_2: '14341',
+    ReagentCount_0: '3', ReagentCount_1: '0', ReagentCount_2: '1' }]);
+  assert.deepEqual([...lists], [[26085, [[14048, 3], [14341, 1]]]]);
+});
+
+test('craftedReagents: smelting beats a transmute, 0 means 1, and leather stays raw', () => {
+  const effect = (/** @type {number} */ spell, /** @type {number} */ item, makes = '1') => (
+    { SpellID: String(spell), Effect: '24', EffectItemType: String(item), EffectBasePointsF: makes });
+  const recipes = [
+    { id: 1, name: 'Transmute: Iron to Gold', reagents: [[3575, 1]] },
+    { id: 3, name: 'Smelt Gold', reagents: [[2776, 1]] },
+    { id: 4, name: 'Smelt Gold Again', reagents: [[2776, 1]] },
+    { id: 5, name: 'Silver Contact', reagents: [[2842, 1]] },
+    { id: 6, name: 'SAF-T Tabs', reagents: [[2589, 1]] },
+    { id: 7, name: 'Medium Leather', reagents: [[2318, 4]] },
+    { id: 8, name: 'Everything', reagents: [[3577, 1], [4404, 1], [260784, 1], [2319, 1]] },
+    { id: 9, name: 'Not a reagent', reagents: [[2589, 1]] },
+  ];
+  const crafted = craftedReagents(/** @type {any} */ (recipes), [
+    effect(1, 3577), effect(4, 3577), effect(3, 3577), effect(5, 4404, '5'), effect(6, 260784, '0'),
+    effect(7, 2319), effect(9, 999),
+  ]);
+  assert.deepEqual([...crafted], [
+    [3577, { recipe: 3, makes: 1 }], [4404, { recipe: 5, makes: 5 }], [260784, { recipe: 6, makes: 1 }],
+  ]);
+});
+
+test('craftingLoops: finds items that lead back to themselves', () => {
+  const crafted = new Map([[10, { recipe: 1 }], [20, { recipe: 2 }], [30, { recipe: 3 }]]);
+  /** @type {Map<number, [number, number][]>} */
+  const reagents = new Map([[1, [[20, 1]]], [2, [[10, 1]]], [3, [[10, 1]]]]);
+  assert.deepEqual(craftingLoops(crafted, reagents), [10, 20]);
+  reagents.set(2, [[99, 1]]);
+  assert.deepEqual(craftingLoops(crafted, reagents), []);
 });
 
 test('trainerLevels: keeps recipes, drops rank spells, lowest level per spell', () => {
