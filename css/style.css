@@ -216,6 +216,93 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
 .split-yellow { width: 0; background: linear-gradient(#ffe45c, #d9b000); }
 .split-green { width: 0; background: linear-gradient(#5fd35f, #2e9a2e); }
 
+/* Materials */
+.materials {
+  padding: 14px 20px 16px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.materials-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 40px;
+  margin-bottom: 4px;
+}
+
+.materials h2 {
+  margin: 0;
+  font: 600 15px/1.2 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.views {
+  display: flex;
+  border: 1px solid var(--frame);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.views[hidden] { display: none; }
+
+.views button {
+  min-height: 40px;
+  padding: 6px 14px;
+  font: 500 16px/1.2 var(--text);
+  color: var(--muted);
+  background: var(--well);
+  border: 0;
+  cursor: pointer;
+}
+
+.views button + button { border-left: 1px solid var(--frame); }
+.views button:hover { color: var(--ink); }
+.views button[aria-pressed="true"] { color: var(--gold); background: #2e251a; }
+.views button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+
+.materials-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.materials-table th,
+.materials-table td {
+  padding: 5px 0 5px 16px;
+  text-align: right;
+  vertical-align: baseline;
+}
+
+.materials-table th:first-child {
+  width: 100%;
+  padding-left: 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.materials-table thead th {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.materials-table thead .to-green { color: var(--green); }
+.materials-table tbody tr { border-top: 1px solid var(--rule); }
+.materials-table td:last-child { font-weight: 700; }
+.materials-table small { font-size: 14px; color: var(--muted); }
+
+.materials-crafts { color: var(--muted); }
+.materials-crafts th[scope="rowgroup"] {
+  padding-top: 12px;
+  font-size: 14px;
+}
+.materials-crafts td:last-child { font-weight: 500; }
+
 /* Table */
 .table-wrap { overflow-x: auto; }
 
@@ -283,7 +370,9 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   .levels input { padding-inline: 8px; }
 
   /* Range on its own line, then the band counts spread across. */
-  .split { padding-inline: 14px; }
+  .split, .materials { padding-inline: 14px; }
+  .materials-head { column-gap: 8px; }
+  .views button { padding-inline: 10px; }
   #range { flex-basis: 100%; text-align: center; }
   .split-counts { flex: 1 1 100%; justify-content: space-between; }
 

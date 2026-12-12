@@ -2,6 +2,7 @@
 import {
   validate, validateOrange, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
 } from './calc.js';
+import { breakdown } from './materials.js';
 import { initPicker } from './picker.js';
 
 const STORAGE_KEY = 'skillup:levels';
@@ -17,6 +18,13 @@ const currentInput = /** @type {HTMLInputElement} */ (el('current'));
 const inputs = [orangeInput, yellowInput, grayInput, currentInput];
 const status = el('status');
 const tbody = el('rows');
+const reagentsButton = el('view-reagents');
+const rawButton = el('view-raw');
+
+/** @type {import('./picker.js').MaterialData | null} Null until the recipe data loads. */
+let materials = null;
+/** Whether the materials table shows raw materials rather than the recipe's own reagents. */
+let showRaw = false;
 
 /**
  * @param {string} text
@@ -58,6 +66,73 @@ function cell(className, text) {
   return td;
 }
 
+/**
+ * One materials row: a name, then numbers.
+ * @param {string} name
+ * @param {(string | number)[]} values
+ * @param {string} [note]  Small text after the name.
+ */
+function materialRow(name, values, note = '') {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.scope = 'row';
+  th.textContent = name;
+  if (note) {
+    const small = document.createElement('small');
+    small.textContent = ` ${note}`;
+    th.append(small);
+  }
+  tr.append(th, ...values.map((v) => cell('', typeof v === 'number' ? v.toLocaleString('en-US') : v)));
+  return tr;
+}
+
+/**
+ * Fills the materials table for the selected recipe, or hides it when there's no recipe or nothing to craft.
+ * "To green" is everything needed to stop once the recipe turns green; it's left out when
+ * the range starts in green or has no green levels, as it would be nothing or the same as "to gray".
+ * @param {import('./calc.js').Totals | null} t
+ */
+function renderMaterials(t) {
+  const reagents = materials && picker.selected?.reagents;
+  el('materials').hidden = !(reagents && t?.overall);
+  if (!materials || !reagents || !t?.overall) return;
+  const { names, sources } = materials;
+
+  const toGreen = t.orange + t.yellow;
+  const attempts = t.green && toGreen ? [toGreen, t.overall] : [t.overall];
+  const anyCrafted = reagents.some(([item]) => sources.has(item));
+  const raw = showRaw && anyCrafted;
+  el('materials-views').hidden = !anyCrafted;
+  reagentsButton.setAttribute('aria-pressed', String(!raw));
+  rawButton.setAttribute('aria-pressed', String(raw));
+  el('materials-each').hidden = raw;
+  el('materials-green').hidden = attempts.length === 1;
+
+  /** @param {number} item */
+  const name = (item) => names.get(item) ?? `Unknown item #${item}`;
+  const crafts = el('materials-crafts');
+  if (raw) {
+    const parts = attempts.map((n) => breakdown(reagents, n, sources));
+    el('materials-rows').replaceChildren(...[...parts[0].raw.keys()].map((item) => (
+      materialRow(name(item), parts.map((p) => p.raw.get(item) ?? 0)))));
+    const heading = document.createElement('tr');
+    const th = document.createElement('th');
+    th.colSpan = attempts.length + 1;
+    th.scope = 'rowgroup';
+    th.textContent = 'Crafts along the way';
+    heading.append(th);
+    crafts.replaceChildren(heading, ...[...parts[0].crafts.keys()].map((item) => {
+      const makes = sources.get(item)?.makes ?? 1;
+      return materialRow(name(item), parts.map((p) => `${(p.crafts.get(item) ?? 0).toLocaleString('en-US')}×`),
+        makes > 1 ? `(${makes} per craft)` : '');
+    }));
+  } else {
+    el('materials-rows').replaceChildren(...reagents.map(([item, count]) => (
+      materialRow(name(item), [count, ...attempts.map((n) => n * count)]))));
+    crafts.replaceChildren();
+  }
+}
+
 function render() {
   const v = validate(yellowInput.value, grayInput.value);
   const invalid = !v.ok && v.kind === 'invalid';
@@ -69,6 +144,7 @@ function render() {
     currentInput.setAttribute('aria-invalid', 'false');
     setStatus(v.message, invalid);
     setTotals(null, DASH);
+    renderMaterials(null);
     tbody.replaceChildren();
     return;
   }
@@ -89,7 +165,9 @@ function render() {
   const rows = buildRows(v.yellow, v.gray, current.from);
   const running = runningTotals(rows);
   const ups = v.gray - current.from;
-  setTotals(totals(rows), `${current.from} to ${v.gray} · ${ups} skill-up${ups === 1 ? '' : 's'}`);
+  const t = totals(rows);
+  setTotals(t, `${current.from} to ${v.gray} · ${ups} skill-up${ups === 1 ? '' : 's'}`);
+  renderMaterials(t);
 
   tbody.replaceChildren(...rows.map((r, i) => {
     const tr = document.createElement('tr');
@@ -115,6 +193,7 @@ function save() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       orange: orangeInput.value, yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
       recipe: picker.selected?.id ?? null,
+      raw: showRaw,
     }));
   } catch {
     // Storage can be unavailable (private browsing, disabled); remembering is a nicety.
@@ -131,7 +210,8 @@ function restore() {
     if (saved && typeof saved.yellow === 'string' && typeof saved.gray === 'string') {
       yellowInput.value = saved.yellow;
       grayInput.value = saved.gray;
-      // Older saves have no `orange`, `current` or `recipe`.
+      // Older saves have no `orange`, `current`, `recipe` or `raw`.
+      showRaw = saved.raw === true;
       orangeInput.value = typeof saved.orange === 'string' ? saved.orange : '';
       currentInput.value = typeof saved.current === 'string' ? saved.current : '';
       return Number.isInteger(saved.recipe) ? saved.recipe : null;
@@ -147,6 +227,13 @@ for (const input of inputs) {
     // Hand-edited yellow or gray no longer describe the selected recipe. Orange can be filled in
     // by hand for recipes the data has no learn level for, and the current level isn't tied to it.
     if (input === yellowInput || input === grayInput) picker.clear();
+    render();
+    save();
+  });
+}
+for (const button of [reagentsButton, rawButton]) {
+  button.addEventListener('click', () => {
+    showRaw = button === rawButton;
     render();
     save();
   });
@@ -167,5 +254,12 @@ const picker = initPicker({
     render();
     save();
   },
-  onDeselect: save,
+  onDeselect: () => {
+    render();
+    save();
+  },
+  onLoad: (data) => {
+    materials = data;
+    render();
+  },
 });

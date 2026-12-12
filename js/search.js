@@ -9,6 +9,7 @@
  * @property {number} [orange]  Level it's learned at, when known; never above yellow.
  * @property {number} yellow
  * @property {number} gray
+ * @property {import('./materials.js').Reagents} [reagents]  What one craft uses.
  */
 
 /** @typedef {Recipe & { key: string, nameKey: string }} IndexedRecipe */

@@ -85,6 +85,29 @@
         </div>
       </section>
 
+      <section id="materials" class="materials" aria-labelledby="materials-title" hidden>
+        <div class="materials-head">
+          <h2 id="materials-title">Materials</h2>
+          <div id="materials-views" class="views" role="group" aria-label="Show">
+            <button id="view-reagents" type="button" aria-pressed="true">Reagents</button>
+            <button id="view-raw" type="button" aria-pressed="false">Raw materials</button>
+          </div>
+        </div>
+        <table class="materials-table">
+          <caption class="visually-hidden">Average materials needed</caption>
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th id="materials-each" scope="col">Each</th>
+              <th id="materials-green" class="to-green" scope="col">To green</th>
+              <th scope="col">To gray</th>
+            </tr>
+          </thead>
+          <tbody id="materials-rows"></tbody>
+          <tbody id="materials-crafts" class="materials-crafts"></tbody>
+        </table>
+      </section>
+
       <div class="table-wrap">
         <table class="levels-table">
           <caption class="visually-hidden">Skill-up chance, average attempts and running total at each level</caption>
@@ -104,7 +127,7 @@
     <footer>
       <p>
         Chance = (gray − skill) ÷ (gray − yellow); below yellow, every craft is a skill-up. Totals are rounded up.
-        Recipe levels come from Forever's game data<span id="data-build"></span>, via
+        Recipe levels and reagents come from Forever's game data<span id="data-build"></span>, via
         <a href="https://wago.tools">wago.tools</a>, and trainer learn levels from
         <a href="https://www.wowhead.com/forever">Wowhead</a>.
         <a href="https://github.com/mruedinger/wow-profession-skillup">GitHub</a>
