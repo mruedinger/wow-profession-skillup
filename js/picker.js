@@ -6,11 +6,17 @@ import { buildIndex, search } from './search.js';
 /** @typedef {import('./search.js').Recipe} Recipe */
 /** @typedef {import('./search.js').IndexedRecipe} IndexedRecipe */
 
+/**
+ * @typedef {object} MaterialData
+ * @property {Map<number, string>} names  Item ID → name.
+ * @property {Map<number, import('./materials.js').Source>} sources  Item ID → how it's crafted.
+ */
+
 const DATA_URL = 'data/recipes.json';
 
 /**
  * Loads and checks the recipe file. Throws if it's missing or malformed.
- * @returns {Promise<{ build: string, recipes: Recipe[] }>}
+ * @returns {Promise<{ build: string, recipes: Recipe[], materials: MaterialData | null }>}
  */
 async function loadRecipes() {
   const res = await fetch(DATA_URL);
@@ -23,17 +29,40 @@ async function loadRecipes() {
       && (r.orange === undefined || (Number.isInteger(r.orange) && r.orange >= 1 && r.orange <= r.yellow)),
   );
   if (!ok) throw new Error(`${DATA_URL}: unexpected format`);
-  return { build: String(data.build ?? ''), recipes: data.recipes };
+  return { build: String(data.build ?? ''), recipes: data.recipes, materials: readMaterials(data) };
+}
+
+/**
+ * Item names and crafted reagents, or null if they're missing or malformed: search still works without them.
+ * @param {any} data
+ * @returns {MaterialData | null}
+ */
+function readMaterials(data) {
+  try {
+    const reagents = new Map(data.recipes.map((/** @type {Recipe} */ r) => [r.id, r.reagents]));
+    return {
+      names: new Map(Object.entries(data.items).map(([id, name]) => [Number(id), String(name)])),
+      sources: new Map(Object.entries(data.crafted).map(([id, c]) => {
+        const list = reagents.get(c.recipe);
+        if (!Array.isArray(list) || !(c.makes >= 1)) throw new Error(`Item ${id}: bad crafting data`);
+        return [Number(id), { makes: c.makes, reagents: list }];
+      })),
+    };
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
 }
 
 /**
  * @param {object} opts
  * @param {(recipe: Recipe) => void} opts.onSelect  Called when the user picks a recipe.
  * @param {() => void} opts.onDeselect  Called when a selection is dropped.
+ * @param {(materials: MaterialData | null) => void} opts.onLoad  Called once the data is in and any saved recipe is selected.
  * @param {number | null} opts.savedId  Recipe to show as selected on load, if any.
  * @param {(recipe: Recipe) => boolean} opts.stillMatches  Whether a restored recipe still matches the levels on screen.
  */
-export function initPicker({ onSelect, onDeselect, savedId, stillMatches }) {
+export function initPicker({ onSelect, onDeselect, onLoad, savedId, stillMatches }) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   const input = /** @type {HTMLInputElement} */ ($('search'));
   const list = $('search-results');
@@ -181,7 +210,7 @@ export function initPicker({ onSelect, onDeselect, savedId, stillMatches }) {
   });
 
   input.disabled = true;
-  loadRecipes().then(({ build, recipes }) => {
+  loadRecipes().then(({ build, recipes, materials }) => {
     index = buildIndex(recipes);
     input.disabled = false;
     input.placeholder = 'Search recipes, e.g. iron bar';
@@ -191,6 +220,7 @@ export function initPicker({ onSelect, onDeselect, savedId, stillMatches }) {
       input.value = saved.name;
       showSelected(saved);
     }
+    onLoad(materials);
   }).catch((err) => {
     console.error(err);
     input.placeholder = 'Recipe search unavailable';

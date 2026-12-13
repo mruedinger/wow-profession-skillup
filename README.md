@@ -26,13 +26,17 @@ The calculator lists every skill level from orange (or yellow) to gray, with the
 skill-up, the average attempts needed, and a running total.
 Add your current level to see only what's left from there to gray.
 
-Recipe levels come from Forever's own game client data, via [wago.tools](https://wago.tools).
+With a recipe selected, it also totals the materials: the recipe's own reagents, or everything
+traced back to raw materials (bolts to cloth, bars to ore) along with the crafts that takes.
+Leather and elemental essences count as raw materials, even though recipes can convert between them.
+
+Recipe levels and reagents come from Forever's own game client data, via [wago.tools](https://wago.tools).
 Forever's client data doesn't say what level a trainer teaches a recipe at, so those
 come from [Wowhead](https://www.wowhead.com/forever).
 
 ## Status
 
-The calculator, the orange range and recipe search work. Materials are still to come.
+The calculator, the orange range, recipe search and materials all work.
 The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
 
 ## Development

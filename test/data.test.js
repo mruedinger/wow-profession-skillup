@@ -2,9 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { breakdown } from '../js/materials.js';
 
 const data = JSON.parse(await readFile(new URL('../data/recipes.json', import.meta.url), 'utf8'));
-/** @type {{ id: number, name: string, profession: string, orange?: number, yellow: number, gray: number }[]} */
+/** @type {{ id: number, name: string, profession: string, orange?: number, yellow: number, gray: number,
+ *   reagents?: [number, number][] }[]} */
 const recipes = data.recipes;
 
 test('recipe data is from Forever and well formed', () => {
@@ -64,4 +66,41 @@ test('Disenchant is 20 to 60 (checked in game)', () => {
   assert.ok(d);
   assert.equal(d.profession, 'Enchanting');
   assert.deepEqual([d.yellow, d.gray], [20, 60]);
+});
+
+const sources = new Map(Object.entries(data.crafted).map(([item, c]) => [Number(item), {
+  makes: c.makes, reagents: recipes.find((r) => r.id === c.recipe)?.reagents,
+}]));
+/** @param {Map<number, number>} counts */
+const named = (counts) => Object.fromEntries([...counts].map(([item, n]) => [data.items[item], n]));
+/** @param {string} profession @param {string} name */
+const reagentsOf = (profession, name) => recipes.find((r) => r.profession === profession && r.name === name)?.reagents;
+
+test('every recipe but Disenchant has reagents, and every crafted reagent has a recipe', () => {
+  assert.deepEqual(recipes.filter((r) => !r.reagents).map((r) => r.name), ['Disenchant']);
+  for (const r of recipes) {
+    for (const [item, count] of r.reagents ?? []) {
+      assert.ok(Number.isInteger(item) && item > 0 && Number.isInteger(count) && count > 0, JSON.stringify(r));
+    }
+  }
+  for (const [item, s] of sources) assert.ok(s.reagents && s.makes >= 1, String(item));
+});
+
+test('every recipe can be traced to raw materials', () => {
+  for (const r of recipes) {
+    if (!r.reagents) continue;
+    const { raw } = breakdown(r.reagents, 1, sources);
+    assert.ok(raw.size > 0 && [...raw.values()].every((n) => n > 0), r.name);
+  }
+});
+
+test('breakdown: bolts become cloth; it stops at leather, essences and ore', () => {
+  const belt = breakdown(reagentsOf('Tailoring', 'Runecloth Belt'), 136, sources);
+  assert.deepEqual(named(belt.raw), { Runecloth: 2040, 'Rune Thread': 136 });
+  assert.deepEqual(named(belt.crafts), { 'Bolt of Runecloth': 408 });
+  const leather = breakdown(reagentsOf('Leatherworking', 'Rugged Armor Kit'), 1, sources);
+  assert.deepEqual(named(leather.raw), { 'Rugged Leather': 5 });
+  // Silver Contact makes 5 per craft.
+  assert.equal(sources.get(4404)?.makes, 5);
+  assert.deepEqual(named(breakdown([[3577, 1], [7076, 2]], 1, sources).raw), { 'Gold Ore': 1, 'Essence of Earth': 2 });
 });
