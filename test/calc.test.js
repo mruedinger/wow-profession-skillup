@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validate, validateOrange, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
+  validate, validateOrange, validateCurrent, validateTarget, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
 } from '../js/calc.js';
 
 /** @param {ReturnType<typeof buildRows>} rows @param {number} level */
@@ -238,17 +238,89 @@ test('yellow 125, gray 145 from 135: all green', () => {
   assert.deepEqual(runningTotals(rows).slice(0, 3), [2, 5, 7]); // 2, 4.22, 6.72
 });
 
-test('running total always ends on the overall total and never decreases', () => {
-  for (let span = 0; span <= 60; span++) {
+test('running total always ends on the overall total and never decreases, for any target', () => {
+  for (let span = 0; span <= 40; span++) {
     const gray = 100 + span;
     for (let from = 90; from <= gray; from++) {
-      const rows = buildRows(100, gray, from);
-      const run = runningTotals(rows);
-      const live = run.filter((x) => x !== null);
-      assert.equal(live.at(-1) ?? 0, totals(rows).overall, `span ${span} from ${from}`);
-      for (let i = 1; i < live.length; i++) {
-        assert.ok(/** @type {number} */ (live[i]) >= /** @type {number} */ (live[i - 1]));
+      for (let to = from; to <= gray; to++) {
+        const rows = buildRows(100, gray, from, to);
+        const run = runningTotals(rows);
+        assert.equal(run.at(-1), null, `span ${span} from ${from} to ${to}: last row is the endpoint`);
+        const live = run.filter((x) => x !== null);
+        assert.equal(live.length, rows.length - 1);
+        assert.equal(live.at(-1) ?? 0, totals(rows).overall, `span ${span} from ${from} to ${to}`);
+        for (let i = 1; i < live.length; i++) {
+          assert.ok(/** @type {number} */ (live[i]) >= /** @type {number} */ (live[i - 1]));
+        }
       }
     }
   }
+});
+
+test('validateTarget: blank runs to gray; a level above the start and up to gray is kept', () => {
+  assert.deepEqual(validateTarget('', 150, 200), { to: 200, message: null, note: null });
+  assert.deepEqual(validateTarget(' 177 ', 150, 200), { to: 177, message: null, note: null });
+  assert.deepEqual(validateTarget('151', 150, 200), { to: 151, message: null, note: null });
+  assert.deepEqual(validateTarget('200', 150, 200), { to: 200, message: null, note: null });
+});
+
+test('validateTarget: past gray runs to gray with a note, not an error', () => {
+  const t = validateTarget('225', 150, 200);
+  assert.equal(t.to, 200);
+  assert.equal(t.message, null);
+  assert.match(/** @type {string} */ (t.note), /gray at 200, before your target of 225/);
+});
+
+test('validateTarget: junk, or at or below the start, is ignored with a message', () => {
+  for (const raw of ['0', '150', '140', '17.7', 'abc', '-177']) {
+    const t = validateTarget(raw, 150, 200);
+    assert.equal(t.to, 200, raw);
+    assert.ok(t.message && t.message.length > 0, `${raw} message`);
+    assert.equal(t.note, null, raw);
+  }
+  assert.match(/** @type {string} */ (validateTarget('150', 150, 200).message), /isn't above the starting level, 150/);
+});
+
+test('target: Black Silk Pack from 150 to 177 (yellow)', () => {
+  // Orange 150, yellow 170, gray 200. 20 orange + 7.82 yellow → 20 + 8.
+  const rows = buildRows(170, 200, 150, 177);
+  assert.equal(rows.length, 28);
+  assert.equal(rows[0].level, 150);
+  assert.deepEqual(rows.at(-1), { level: 177, chance: null, attempts: null, band: 'yellow' });
+  assert.equal(formatChance(null), '—');
+  assert.deepEqual(totals(rows), { orange: 20, yellow: 8, green: 0, overall: 28 });
+  const run = runningTotals(rows);
+  assert.equal(run.at(-2), 28);
+  assert.equal(run.at(-1), null);
+  // Row 176 is still a level you craft at.
+  assert.equal(formatChance(row(rows, 176).chance), '80%');
+});
+
+test('target: stopping in green keeps green attempts, up to the target only', () => {
+  // Green starts at 185.
+  const rows = buildRows(170, 200, 150, 190);
+  assert.equal(rows.at(-1)?.band, 'green');
+  assert.equal(rows.at(-1)?.attempts, null);
+  const t = totals(rows);
+  const full = totals(buildRows(170, 200, 150));
+  assert.equal(t.orange, 20);
+  assert.equal(t.yellow, full.yellow);
+  assert.ok(t.green > 0 && t.green < full.green);
+});
+
+test('target: stopping in orange counts one per level', () => {
+  const rows = buildRows(170, 200, 150, 160);
+  assert.equal(rows.length, 11);
+  assert.deepEqual(rows.at(-1), { level: 160, chance: null, attempts: null, band: 'orange' });
+  assert.deepEqual(totals(rows), { orange: 10, yellow: 0, green: 0, overall: 10 });
+});
+
+test('target: at gray is the same as no target', () => {
+  assert.deepEqual(buildRows(170, 200, 150, 200), buildRows(170, 200, 150));
+});
+
+test('buildRows rejects a target below the start or past gray', () => {
+  assert.throws(() => buildRows(125, 145, 130, 129), RangeError);
+  assert.throws(() => buildRows(125, 145, 130, 146), RangeError);
+  assert.throws(() => buildRows(125, 145, 130, 140.5), RangeError);
 });

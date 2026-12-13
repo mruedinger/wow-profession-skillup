@@ -61,9 +61,14 @@
             <input id="current" name="current" type="text" inputmode="numeric" placeholder="optional"
                    aria-describedby="status">
           </label>
+          <label class="field field-target">
+            <span class="field-label">Target</span>
+            <input id="target" name="target" type="text" inputmode="numeric" placeholder="optional"
+                   aria-describedby="status">
+          </label>
         </form>
         <div class="headline">
-          <span class="headline-label">Avg. attempts to gray</span>
+          <span id="headline-label" class="headline-label">Avg. attempts to gray</span>
           <span id="total-overall" class="headline-value">—</span>
         </div>
         <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -100,7 +105,7 @@
               <th scope="col">Item</th>
               <th scope="col">Each</th>
               <th id="materials-green" class="to-green" scope="col">To green</th>
-              <th scope="col">To gray</th>
+              <th id="materials-end" scope="col">To gray</th>
             </tr>
           </thead>
           <tbody id="materials-rows"></tbody>

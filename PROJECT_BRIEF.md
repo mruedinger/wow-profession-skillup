@@ -26,8 +26,7 @@ With yellow level `y`, gray level `g`, and current level `c`:
 
 ## Features
 - **Calculator (MVP):** enter yellow and gray; get a table of each level from `y` to `g` with chance and average attempts.
-- **Current/target skill (optional):** limit the table and totals to the range you actually need.
-  Current level is built; a target level is still to come.
+- **Current/target skill (optional):** limit the table and totals to the range you actually need. Built (#19).
 - **Orange range:** levels from where a recipe is learned up to yellow, each a guaranteed skill-up. Built (#14).
 - **Materials:** what a recipe needs for the range on screen, as its own reagents or traced back to raw materials. Built (#12).
 - **Recipe search:** find a recipe by name and fill in its yellow and gray levels. Built (#11).
@@ -67,7 +66,7 @@ With yellow level `y`, gray level `g`, and current level `c`:
     It needs no packages, and a GitHub Actions workflow runs it on every PR.
   - **Type checking (optional):** add `// @ts-check` and JSDoc comments where they help. Editors flag mistakes and nothing gets compiled.
 - **Calculator display:**
-  - Rows run from the start level to gray inclusive: orange (below yellow, 100%), yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
+  - Rows run from the start level to gray (or the target) inclusive: orange (below yellow, 100%), yellow (`p > 50%`), green (`p <= 50%`), gray (0%).
     Bands always come from the full yellow-to-gray range, so a current level doesn't move where green starts.
   - **Orange level** is optional: the level the recipe is learned at. Picking a recipe fills it from the data, or clears it
     when the data has none; it can be typed by hand. Blank means unknown, and the table starts at yellow as before.
@@ -75,6 +74,13 @@ With yellow level `y`, gray level `g`, and current level `c`:
   - **Current level** is optional. Blank starts the table at orange (or yellow, if orange is blank); any level up to gray
     starts it there, including below yellow, which counts those levels as orange. Below a known orange level,
     past gray, or not a whole number shows the full range with a message saying why.
+  - **Target level** is optional, to the right of current. Blank runs the table to gray. A target above the start level
+    and up to gray ends the table there; at or below the start, or not a whole number, is ignored with a message.
+    A target past gray runs to gray with a plain note, not an error, because the target is the player's goal and stays set
+    while they look through recipes that go gray sooner. Picking a recipe keeps it, like the current level.
+  - The **last row** (gray, or the target) is where you stop, not a level you craft at, so its attempts and running total
+    show "—". A target row's chance is "—" too, since it would only apply to the level after; it keeps its band colour,
+    which shows what colour the recipe is at the target. To see numbers for crafting at the target, raise it by one.
   - A **running total** column shows average attempts so far, rounded the same way as the totals (each band rounded up, then summed),
     so its last value always equals the overall total.
   - Chance shows as a whole percent when exact, otherwise one decimal; per-level attempts show two decimals.
@@ -82,7 +88,8 @@ With yellow level `y`, gray level `g`, and current level `c`:
     so the numbers always add up. The orange count only shows when the table has orange levels.
   - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
     Gray may equal yellow (see Formula), but not be below it.
-  - The last inputs, orange and current levels included, are kept in `localStorage`.
+  - The last inputs, orange, current and target levels included, are kept in `localStorage`.
+  - On phones the five level fields take two rows: the recipe's (orange, yellow, gray), then the player's (current, target).
 - **Look:** a dark, framed panel styled after the in-game profession window, with WoW's orange/yellow/green/gray difficulty colours
   (orange is the in-game `#ff8040`).
   Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`
@@ -141,7 +148,8 @@ With yellow level `y`, gray level `g`, and current level `c`:
   - A switch picks **Reagents** or **Raw materials**; it's hidden when no reagent is crafted, and the choice is remembered.
   - **To green** is everything needed to stop once the recipe turns green (orange + yellow attempts); **To gray** is the whole range.
     They're running totals rather than per-band amounts because whole-craft rounding means per-band amounts wouldn't add up.
-    "To green" is left out when the range starts in green or has no green levels.
+    "To green" is left out when the range starts in green or has no green levels before its end.
+    With a target short of gray, "To gray" becomes "To <target>", and the headline names the target the same way.
   - Totals use the attempts on screen, so anything that changes those carries through.
   - Raw materials also lists the crafts along the way, in crafting order. Each intermediate's need is added up across
     the whole recipe, then rounded up to whole crafts.

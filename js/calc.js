@@ -9,8 +9,9 @@ export const MAX_LEVEL = 999;
 /**
  * @typedef {object} Row
  * @property {number} level   Current skill level.
- * @property {number} chance  Skill-up chance, 0 to 1.
- * @property {number | null} attempts  Average attempts to gain the next level; null at gray.
+ * @property {number | null} chance  Skill-up chance, 0 to 1; null at a target short of gray.
+ * @property {number | null} attempts  Average attempts to gain the next level; null on the last row
+ *   (gray, or the target), which is where you stop rather than a level you craft at.
  * @property {Band} band
  */
 
@@ -110,38 +111,74 @@ export function validateCurrent(raw, yellow, gray, orange = null) {
 }
 
 /**
- * One row per skill level from `from` (default: yellow) to gray, inclusive.
+ * Checks the optional target-level input against the table's start level and gray.
+ * Blank runs the table to gray. A target past gray also runs it to gray, with a note rather than an error,
+ * since the target is the player's goal and stays set while they look at recipes that go gray sooner.
+ * Anything else that can't be used is ignored with a message saying why.
+ * @param {string} raw
+ * @param {number} from  The table's start level, from `validateCurrent`.
+ * @param {number} gray
+ * @returns {{ to: number, message: string | null, note: string | null }}
+ */
+export function validateTarget(raw, from, gray) {
+  const text = raw.trim();
+  if (text === '') return { to: gray, message: null, note: null };
+  const ignored = 'Ignoring it.';
+  if (!/^\d+$/.test(text) || Number(text) < 1) {
+    return { to: gray, message: `Target level must be a whole number from 1 up. ${ignored}`, note: null };
+  }
+  const value = Number(text);
+  if (value <= from) {
+    return { to: gray, message: `Target level ${value} isn't above the starting level, ${from}. ${ignored}`, note: null };
+  }
+  if (value > gray) {
+    return { to: gray, message: null, note: `This goes gray at ${gray}, before your target of ${value}.` };
+  }
+  return { to: value, message: null, note: null };
+}
+
+/**
+ * One row per skill level from `from` (default: yellow) to `to` (default: gray), inclusive.
  * Levels below yellow are orange: a guaranteed skill-up, one attempt each.
  * When yellow equals gray, the only other row is gray.
- * Bands always come from the full yellow-to-gray range, so starting part-way
+ * Bands always come from the full yellow-to-gray range, so starting or stopping part-way
  * doesn't move where green begins.
+ * The last row is where you stop, not a level you craft at, so it has no attempts. At gray its
+ * chance is 0%; at a target short of gray its chance is null, since it would only apply to the level after.
+ * It keeps its band, which shows what colour the recipe is there.
  * @param {number} yellow
  * @param {number} gray
  * @param {number} [from]  Starting level, from 1 to gray.
+ * @param {number} [to]  Last level, from `from` to gray.
  * @returns {Row[]}
  */
-export function buildRows(yellow, gray, from = yellow) {
+export function buildRows(yellow, gray, from = yellow, to = gray) {
   if (!Number.isInteger(from) || from < 1 || from > gray) {
     throw new RangeError(`from (${from}) must be a whole number from 1 to gray (${gray})`);
+  }
+  if (!Number.isInteger(to) || to < from || to > gray) {
+    throw new RangeError(`to (${to}) must be a whole number from ${from} to gray (${gray})`);
   }
   const span = gray - yellow;
   /** @type {Row[]} */
   const rows = [];
-  for (let level = from; level <= gray; level++) {
+  for (let level = from; level <= to; level++) {
     const left = gray - level;
-    if (level < yellow) {
-      rows.push({ level, chance: 1, attempts: 1, band: 'orange' });
-      continue;
-    }
     /** @type {Band} */
     // Compare integers so exactly 50% is reliably green.
-    const band = left === 0 ? 'gray' : 2 * left > span ? 'yellow' : 'green';
-    rows.push({
-      level,
-      chance: span === 0 ? 0 : left / span,
-      attempts: left === 0 ? null : span / left,
-      band,
-    });
+    const band = level < yellow ? 'orange' : left === 0 ? 'gray' : 2 * left > span ? 'yellow' : 'green';
+    if (level === to && to < gray) {
+      rows.push({ level, chance: null, attempts: null, band });
+    } else if (band === 'orange') {
+      rows.push({ level, chance: 1, attempts: 1, band });
+    } else {
+      rows.push({
+        level,
+        chance: span === 0 ? 0 : left / span,
+        attempts: left === 0 ? null : span / left,
+        band,
+      });
+    }
   }
   return rows;
 }
@@ -167,9 +204,10 @@ export function totals(rows) {
   let yellow = 0;
   let green = 0;
   for (const row of rows) {
+    if (row.attempts === null) continue;
     if (row.band === 'orange') orange += 1;
-    else if (row.band === 'yellow') yellow += /** @type {number} */ (row.attempts);
-    else if (row.band === 'green') green += /** @type {number} */ (row.attempts);
+    else if (row.band === 'yellow') yellow += row.attempts;
+    else green += row.attempts;
   }
   const y = ceilClean(yellow);
   const g = ceilClean(green);
@@ -178,8 +216,8 @@ export function totals(rows) {
 
 /**
  * Average attempts so far at each row, rounded the same way as `totals`
- * (each band rounded up, then summed), so the last one equals the overall total.
- * Null at gray.
+ * (each band rounded up, then summed), so the last one with a value equals the overall total.
+ * Null on the last row (gray or the target).
  * @param {Row[]} rows
  * @returns {(number | null)[]}
  */
@@ -197,16 +235,17 @@ export function runningTotals(rows) {
 }
 
 /**
- * Whole percent when exact, otherwise one decimal: 5%, 14.3%.
- * @param {number} chance  0 to 1.
+ * Whole percent when exact, otherwise one decimal: 5%, 14.3%. A dash at a target short of gray.
+ * @param {number | null} chance  0 to 1.
  */
 export function formatChance(chance) {
+  if (chance === null) return '—';
   const pct = Math.round(chance * 1000) / 10;
   return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`;
 }
 
 /**
- * Two decimals, or a dash at gray.
+ * Two decimals, or a dash on the last row.
  * @param {number | null} attempts
  */
 export function formatAttempts(attempts) {
