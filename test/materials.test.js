@@ -23,6 +23,13 @@ test('two crafting steps are traced all the way back, with whole crafts', () => 
   assert.deepEqual([...b.crafts], [[2, 73], [3, 73]]);
 });
 
+test('per craft, without rounding to whole crafts', () => {
+  // 1 contact at 2 per craft is half a craft: half a bar, half an ore.
+  const b = breakdown([[3, 1], [6, 2]], 1, sources, { whole: false });
+  assert.deepEqual([...b.raw], [[1, 0.5], [6, 2]]);
+  assert.deepEqual([...b.crafts], [[2, 0.5], [3, 0.5]]);
+});
+
 test('a shared intermediate is added up before rounding', () => {
   // 3 widgets need 9 bars and 3 contacts; 1 more contact each makes 6 contacts: 3 crafts, 3 bars.
   const b = breakdown([[7, 1], [3, 1]], 3, sources);

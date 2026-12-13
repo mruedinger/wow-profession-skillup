@@ -145,6 +145,9 @@ With yellow level `y`, gray level `g`, and current level `c`:
   - Totals use the attempts on screen, so anything that changes those carries through.
   - Raw materials also lists the crafts along the way, in crafting order. Each intermediate's need is added up across
     the whole recipe, then rounded up to whole crafts.
+  - Both views have an **Each** column (per craft of the recipe). In the raw view it isn't rounded, so it can be a fraction
+    when an intermediate makes more than one per craft (15 Bronze Bars at 2 per craft is 7.5 Copper Ore); fractions show
+    to two decimals. The totals are whole crafts, so they can be a little more than Each × attempts.
 - **Manual input works without data.** The yellow/gray calculator must never depend on the bundled data.
   Data loads separately; if it fails to load or parse, only search (and materials) turns off and shows a short message.
   A bad data refresh must leave the tool usable.

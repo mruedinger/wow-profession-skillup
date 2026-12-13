@@ -19,9 +19,11 @@
  * @param {Reagents} reagents
  * @param {number} attempts  Crafts of the recipe itself.
  * @param {Map<number, Source>} sources  Must not contain a loop; the data build checks for that.
+ * @param {{ whole?: boolean }} [options]  whole: false skips rounding to whole crafts, for amounts per craft
+ *   (3 Bronze Bars at 2 per craft is 1.5 crafts, so 1.5 Copper Ore).
  * @returns {Breakdown}  Item → times to craft it, in the order you'd craft them; and raw item → count.
  */
-export function breakdown(reagents, attempts, sources) {
+export function breakdown(reagents, attempts, sources, { whole = true } = {}) {
   /** @type {Map<number, number>} Item → how many are needed. Filled in recipe order, so rows follow it. */
   const need = new Map();
   /** @type {number[]} Crafted items, each after everything it's made from. */
@@ -49,7 +51,8 @@ export function breakdown(reagents, attempts, sources) {
   const crafts = [];
   for (const item of [...order].reverse()) {
     const source = /** @type {Source} */ (sources.get(item));
-    const times = Math.ceil(/** @type {number} */ (need.get(item)) / source.makes);
+    const exact = /** @type {number} */ (need.get(item)) / source.makes;
+    const times = whole ? Math.ceil(exact) : exact;
     crafts.unshift([item, times]);
     add(source.reagents, times);
   }

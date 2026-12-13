@@ -67,9 +67,18 @@ function cell(className, text) {
 }
 
 /**
+ * Whole numbers with thousands separators; fractions (amounts per craft) to two decimals: 1,725, 7.5, 0.33.
+ * @param {number} n
+ */
+function formatAmount(n) {
+  const rounded = Math.round(n * 100) / 100;
+  return Number.isInteger(rounded) ? rounded.toLocaleString('en-US') : String(rounded);
+}
+
+/**
  * One materials row: a name, then numbers.
  * @param {string} name
- * @param {(string | number)[]} values
+ * @param {string[]} values
  * @param {string} [note]  Small text after the name.
  */
 function materialRow(name, values, note = '') {
@@ -82,7 +91,7 @@ function materialRow(name, values, note = '') {
     small.textContent = ` ${note}`;
     th.append(small);
   }
-  tr.append(th, ...values.map((v) => cell('', typeof v === 'number' ? v.toLocaleString('en-US') : v)));
+  tr.append(th, ...values.map((v) => cell('', v)));
   return tr;
 }
 
@@ -105,30 +114,30 @@ function renderMaterials(t) {
   el('materials-views').hidden = !anyCrafted;
   reagentsButton.setAttribute('aria-pressed', String(!raw));
   rawButton.setAttribute('aria-pressed', String(raw));
-  el('materials-each').hidden = raw;
   el('materials-green').hidden = attempts.length === 1;
 
   /** @param {number} item */
   const name = (item) => names.get(item) ?? `Unknown item #${item}`;
   const crafts = el('materials-crafts');
   if (raw) {
-    const parts = attempts.map((n) => breakdown(reagents, n, sources));
+    // Per craft first; it can be a fraction when an intermediate makes more than one per craft.
+    const parts = [breakdown(reagents, 1, sources, { whole: false }), ...attempts.map((n) => breakdown(reagents, n, sources))];
     el('materials-rows').replaceChildren(...[...parts[0].raw.keys()].map((item) => (
-      materialRow(name(item), parts.map((p) => p.raw.get(item) ?? 0)))));
+      materialRow(name(item), parts.map((p) => formatAmount(p.raw.get(item) ?? 0))))));
     const heading = document.createElement('tr');
     const th = document.createElement('th');
-    th.colSpan = attempts.length + 1;
+    th.colSpan = parts.length + 1;
     th.scope = 'rowgroup';
     th.textContent = 'Crafts along the way';
     heading.append(th);
     crafts.replaceChildren(heading, ...[...parts[0].crafts.keys()].map((item) => {
       const makes = sources.get(item)?.makes ?? 1;
-      return materialRow(name(item), parts.map((p) => `${(p.crafts.get(item) ?? 0).toLocaleString('en-US')}×`),
+      return materialRow(name(item), parts.map((p) => `${formatAmount(p.crafts.get(item) ?? 0)}×`),
         makes > 1 ? `(${makes} per craft)` : '');
     }));
   } else {
     el('materials-rows').replaceChildren(...reagents.map(([item, count]) => (
-      materialRow(name(item), [count, ...attempts.map((n) => n * count)]))));
+      materialRow(name(item), [count, ...attempts.map((n) => n * count)].map(formatAmount)))));
     crafts.replaceChildren();
   }
 }
