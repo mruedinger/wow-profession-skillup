@@ -24,7 +24,7 @@ is **orange** and every craft is a skill-up.
 Search for a recipe to fill in its orange, yellow and gray levels, or type them in yourself.
 The calculator lists every skill level from orange (or yellow) to gray, with the chance of a
 skill-up, the average attempts needed, and a running total.
-Add your current level to see only what's left from there to gray.
+Add your current level to see only what's left from there, and a target level to stop short of gray.
 
 With a recipe selected, it also totals the materials: the recipe's own reagents, or everything
 traced back to raw materials (bolts to cloth, bars to ore) along with the crafts that takes.

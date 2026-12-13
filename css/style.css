@@ -102,7 +102,8 @@ h1 {
 .levels {
   display: flex;
   gap: 12px;
-  flex: 1 1 320px;
+  /* Room for five fields with "optional" showing; narrower than this, the headline moves below. */
+  flex: 1 1 440px;
 }
 
 .field {
@@ -123,7 +124,8 @@ h1 {
 .field-orange { --swatch: var(--orange); }
 .field-yellow { --swatch: var(--yellow); }
 .field-gray { --swatch: var(--gray-label); }
-.field-current { --swatch: var(--label); }
+.field-current,
+.field-target { --swatch: var(--label); }
 
 input {
   width: 100%;
@@ -366,7 +368,14 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   }
   .headline-value { font-size: 36px; }
 
-  /* Four fields across a phone: tighter padding so "optional" still fits. */
+  /* Five fields don't fit across a phone: the recipe's levels on one row, the player's below. */
+  .levels {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .levels .field { grid-column: span 2; }
+  .levels .field-current,
+  .levels .field-target { grid-column: span 3; }
   .levels input { padding-inline: 8px; }
 
   /* Range on its own line, then the band counts spread across. */

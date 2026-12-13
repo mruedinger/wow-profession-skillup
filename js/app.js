@@ -1,6 +1,6 @@
 // @ts-check
 import {
-  validate, validateOrange, validateCurrent, buildRows, totals, runningTotals, formatChance, formatAttempts,
+  validate, validateOrange, validateCurrent, validateTarget, buildRows, totals, runningTotals, formatChance, formatAttempts,
 } from './calc.js';
 import { breakdown } from './materials.js';
 import { initPicker } from './picker.js';
@@ -15,7 +15,8 @@ const orangeInput = /** @type {HTMLInputElement} */ (el('orange'));
 const yellowInput = /** @type {HTMLInputElement} */ (el('yellow'));
 const grayInput = /** @type {HTMLInputElement} */ (el('gray'));
 const currentInput = /** @type {HTMLInputElement} */ (el('current'));
-const inputs = [orangeInput, yellowInput, grayInput, currentInput];
+const targetInput = /** @type {HTMLInputElement} */ (el('target'));
+const inputs = [orangeInput, yellowInput, grayInput, currentInput, targetInput];
 const status = el('status');
 const tbody = el('rows');
 const reagentsButton = el('view-reagents');
@@ -40,8 +41,10 @@ function setStatus(text, isError) {
  * The orange count only shows when there are orange levels in the table.
  * @param {import('./calc.js').Totals | null} t
  * @param {string} range
+ * @param {string} end  Where the totals run to: "gray", or a target level.
  */
-function setTotals(t, range) {
+function setTotals(t, range, end) {
+  el('headline-label').textContent = `Avg. attempts to ${end}`;
   el('total-overall').textContent = t ? String(t.overall) : DASH;
   el('total-orange').textContent = t ? String(t.orange) : DASH;
   el('count-orange').hidden = !t?.orange;
@@ -98,10 +101,12 @@ function materialRow(name, values, note = '') {
 /**
  * Fills the materials table for the selected recipe, or hides it when there's no recipe or nothing to craft.
  * "To green" is everything needed to stop once the recipe turns green; it's left out when
- * the range starts in green or has no green levels, as it would be nothing or the same as "to gray".
+ * the range starts in green or has no green levels before the end, as it would be nothing or the same
+ * as the last column.
  * @param {import('./calc.js').Totals | null} t
+ * @param {string} end  Where the last column runs to: "gray", or a target level.
  */
-function renderMaterials(t) {
+function renderMaterials(t, end) {
   const reagents = materials && picker.selected?.reagents;
   el('materials').hidden = !(reagents && t?.overall);
   if (!materials || !reagents || !t?.overall) return;
@@ -115,6 +120,7 @@ function renderMaterials(t) {
   reagentsButton.setAttribute('aria-pressed', String(!raw));
   rawButton.setAttribute('aria-pressed', String(raw));
   el('materials-green').hidden = attempts.length === 1;
+  el('materials-end').textContent = `To ${end}`;
 
   /** @param {number} item */
   const name = (item) => names.get(item) ?? `Unknown item #${item}`;
@@ -149,34 +155,36 @@ function render() {
   grayInput.setAttribute('aria-invalid', String(invalid));
 
   if (!v.ok) {
-    orangeInput.setAttribute('aria-invalid', 'false');
-    currentInput.setAttribute('aria-invalid', 'false');
+    for (const input of [orangeInput, currentInput, targetInput]) input.setAttribute('aria-invalid', 'false');
     setStatus(v.message, invalid);
-    setTotals(null, DASH);
-    renderMaterials(null);
+    setTotals(null, DASH, 'gray');
+    renderMaterials(null, 'gray');
     tbody.replaceChildren();
     return;
   }
 
   const orange = validateOrange(orangeInput.value, v.yellow);
   const current = validateCurrent(currentInput.value, v.yellow, v.gray, orange.orange);
+  const target = validateTarget(targetInput.value, current.from, v.gray);
   orangeInput.setAttribute('aria-invalid', String(orange.message !== null));
   currentInput.setAttribute('aria-invalid', String(current.message !== null));
-  const problems = [orange.message, current.message].filter((m) => m !== null);
-  if (problems.length) setStatus(problems.join(' '), true);
+  targetInput.setAttribute('aria-invalid', String(target.message !== null));
+  const problems = [orange.message, current.message, target.message].filter((m) => m !== null);
+  if (problems.length) setStatus([...problems, target.note ?? ''].join(' ').trim(), true);
   else if (v.yellow === v.gray && current.from === v.gray) {
     // Nothing to craft for: say why rather than show a lone gray row.
     setStatus(orange.orange === null
       ? `Gray from ${v.gray}, with no yellow or green levels. If it's learned below ${v.gray}, enter that as orange.`
       : `Learned at ${v.gray} and gray from ${v.gray}, so it gives no skill-ups.`, false);
-  } else setStatus('', false);
+  } else setStatus(target.note ?? '', false);
 
-  const rows = buildRows(v.yellow, v.gray, current.from);
+  const rows = buildRows(v.yellow, v.gray, current.from, target.to);
   const running = runningTotals(rows);
-  const ups = v.gray - current.from;
+  const ups = target.to - current.from;
   const t = totals(rows);
-  setTotals(t, `${current.from} to ${v.gray} · ${ups} skill-up${ups === 1 ? '' : 's'}`);
-  renderMaterials(t);
+  const end = target.to < v.gray ? String(target.to) : 'gray';
+  setTotals(t, `${current.from} to ${target.to} · ${ups} skill-up${ups === 1 ? '' : 's'}`, end);
+  renderMaterials(t, end);
 
   tbody.replaceChildren(...rows.map((r, i) => {
     const tr = document.createElement('tr');
@@ -200,7 +208,8 @@ function render() {
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      orange: orangeInput.value, yellow: yellowInput.value, gray: grayInput.value, current: currentInput.value,
+      orange: orangeInput.value, yellow: yellowInput.value, gray: grayInput.value,
+      current: currentInput.value, target: targetInput.value,
       recipe: picker.selected?.id ?? null,
       raw: showRaw,
     }));
@@ -219,10 +228,11 @@ function restore() {
     if (saved && typeof saved.yellow === 'string' && typeof saved.gray === 'string') {
       yellowInput.value = saved.yellow;
       grayInput.value = saved.gray;
-      // Older saves have no `orange`, `current`, `recipe` or `raw`.
+      // Older saves have no `orange`, `current`, `target`, `recipe` or `raw`.
       showRaw = saved.raw === true;
       orangeInput.value = typeof saved.orange === 'string' ? saved.orange : '';
       currentInput.value = typeof saved.current === 'string' ? saved.current : '';
+      targetInput.value = typeof saved.target === 'string' ? saved.target : '';
       return Number.isInteger(saved.recipe) ? saved.recipe : null;
     }
   } catch {
@@ -234,7 +244,7 @@ function restore() {
 for (const input of inputs) {
   input.addEventListener('input', () => {
     // Hand-edited yellow or gray no longer describe the selected recipe. Orange can be filled in
-    // by hand for recipes the data has no learn level for, and the current level isn't tied to it.
+    // by hand for recipes the data has no learn level for, and the current and target levels aren't tied to it.
     if (input === yellowInput || input === grayInput) picker.clear();
     render();
     save();
