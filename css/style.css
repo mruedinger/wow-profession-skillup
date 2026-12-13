@@ -172,6 +172,37 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   text-shadow: 0 2px 0 #000;
 }
 
+/* Working Overtime: optional and quiet until points are set. */
+.perk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 100%;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.perk select {
+  min-height: 40px;
+  padding: 6px 10px;
+  font: 500 16px/1.2 var(--text); /* >= 16px so phones don't zoom on focus */
+  color: var(--muted);
+  background: var(--well);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.perk select.perk-on {
+  color: var(--gold);
+  border-color: var(--frame);
+}
+
+.perk select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .status {
   flex: 1 1 100%;
   min-height: 1.4em;
@@ -367,6 +398,9 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
     margin-left: 0;
   }
   .headline-value { font-size: 36px; }
+
+  /* The perk goes with the player's levels, above the total. */
+  .headline, .status { order: 1; }
 
   /* Five fields don't fit across a phone: the recipe's levels on one row, the player's below. */
   .levels {

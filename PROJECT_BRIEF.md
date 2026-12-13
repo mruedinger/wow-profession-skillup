@@ -23,11 +23,23 @@ With yellow level `y`, gray level `g`, and current level `c`:
 - Some recipes have yellow equal to gray (e.g. Smelt Steel 165/165): orange until that level, then gray.
   Smelt Steel is also learned at 165 (Wowhead shows 165 for every colour), so it never gives a skill-up;
   the calculator says so in a note.
+- **Working Overtime** (Legacy perk, 0 to 5 points): `p = min(1, base × (1 + 0.04 × points))` for yellow and green levels.
+  Orange stays 100% and gray 0%.
+  - **Values (confirmed):** 4/8/12/16/20%, from Forever's client data (spell 1225451, curve 97508, build 1.60.1.71346).
+  - **Multiplicative (player-tested, not official):** in [408 logged crafts at 5/5](https://github.com/cjber/skillup-forever/issues/741),
+    183 gave a skill-up. ×1.2 predicts 176, +20 points predicts 228, and no effect predicts 148.
+    It's one character on one build, and ranks 1–4 are untested.
+  - **Bands don't move:** yellow, green and gray come from the base chance, so they still match recipe colours in game,
+    and yellow levels that reach 100% stay yellow. This assumes the perk doesn't change in-game colours, which hasn't
+    been checked; revisit it if a check in game shows that it does.
+  - The 100% cap is checked in whole numbers (`left × (100 + 4 × points) >= 100 × span`), so band-edge levels
+    aren't thrown off by float rounding, and 0 points gives exactly the base numbers.
 
 ## Features
 - **Calculator (MVP):** enter yellow and gray; get a table of each level from `y` to `g` with chance and average attempts.
 - **Current/target skill (optional):** limit the table and totals to the range you actually need. Built (#19).
 - **Orange range:** levels from where a recipe is learned up to yellow, each a guaranteed skill-up. Built (#14).
+- **Working Overtime perk:** pick 0–5 points to include the perk's skill-up bonus. Built (#17).
 - **Materials:** what a recipe needs for the range on screen, as its own reagents or traced back to raw materials. Built (#12).
 - **Recipe search:** find a recipe by name and fill in its yellow and gray levels. Built (#11).
   Covers every crafting profession (Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid,
@@ -88,8 +100,12 @@ With yellow level `y`, gray level `g`, and current level `c`:
     so the numbers always add up. The orange count only shows when the table has orange levels.
   - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
     Gray may equal yellow (see Formula), but not be below it.
-  - The last inputs, orange, current and target levels included, are kept in `localStorage`.
+  - The last inputs, orange, current and target levels and Working Overtime points included, are kept in `localStorage`.
   - On phones the five level fields take two rows: the recipe's (orange, yellow, gray), then the player's (current, target).
+  - **Working Overtime** is a small select (None, 1/5 · +4% … 5/5 · +20%) on its own line under the level fields;
+    on phones it moves above the headline total, with the player's levels. It's muted at None and gold once points are set.
+    With points set, the headline reads "Avg. attempts to gray · +20% perk" and the Chance column header "Chance +20%",
+    so it's clear the numbers include the bonus. Points belong to the character, so picking a recipe keeps them.
 - **Look:** a dark, framed panel styled after the in-game profession window, with WoW's orange/yellow/green/gray difficulty colours
   (orange is the in-game `#ff8040`).
   Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`

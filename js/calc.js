@@ -4,6 +4,12 @@
 /** Highest level the inputs accept. A UI guard against typos, not Forever's skill cap. */
 export const MAX_LEVEL = 999;
 
+/** Most points the Working Overtime Legacy perk can have. */
+export const MAX_POINTS = 5;
+
+/** Skill-up chance bonus per Working Overtime point, in percent: 4/8/12/16/20%. */
+export const PERCENT_PER_POINT = 4;
+
 /** @typedef {'orange' | 'yellow' | 'green' | 'gray'} Band */
 
 /**
@@ -138,6 +144,15 @@ export function validateTarget(raw, from, gray) {
 }
 
 /**
+ * Reads a stored Working Overtime value: a whole number from 0 to `MAX_POINTS`, anything else is 0.
+ * @param {unknown} value
+ * @returns {number}
+ */
+export function validatePoints(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_POINTS ? value : 0;
+}
+
+/**
  * One row per skill level from `from` (default: yellow) to `to` (default: gray), inclusive.
  * Levels below yellow are orange: a guaranteed skill-up, one attempt each.
  * When yellow equals gray, the only other row is gray.
@@ -146,20 +161,30 @@ export function validateTarget(raw, from, gray) {
  * The last row is where you stop, not a level you craft at, so it has no attempts. At gray its
  * chance is 0%; at a target short of gray its chance is null, since it would only apply to the level after.
  * It keeps its band, which shows what colour the recipe is there.
+ * Working Overtime `points` multiply the yellow and green chances by 1 + 4% per point, capped at 100%.
+ * Bands still come from the base chance, so they match the recipe's colour in game.
  * @param {number} yellow
  * @param {number} gray
  * @param {number} [from]  Starting level, from 1 to gray.
  * @param {number} [to]  Last level, from `from` to gray.
+ * @param {number} [points]  Working Overtime points, from 0 to `MAX_POINTS`.
  * @returns {Row[]}
  */
-export function buildRows(yellow, gray, from = yellow, to = gray) {
+export function buildRows(yellow, gray, from = yellow, to = gray, points = 0) {
   if (!Number.isInteger(from) || from < 1 || from > gray) {
     throw new RangeError(`from (${from}) must be a whole number from 1 to gray (${gray})`);
   }
   if (!Number.isInteger(to) || to < from || to > gray) {
     throw new RangeError(`to (${to}) must be a whole number from ${from} to gray (${gray})`);
   }
+  if (!Number.isInteger(points) || points < 0 || points > MAX_POINTS) {
+    throw new RangeError(`points (${points}) must be a whole number from 0 to ${MAX_POINTS}`);
+  }
   const span = gray - yellow;
+  // chance = (left / span) × (percent / 100), kept as a ratio of whole numbers so the 100% cap is exact.
+  // At 0 points it's (100 × left) / (100 × span), which divides to exactly left / span.
+  const percent = 100 + PERCENT_PER_POINT * points;
+  const full = 100 * span;
   /** @type {Row[]} */
   const rows = [];
   for (let level = from; level <= to; level++) {
@@ -171,13 +196,13 @@ export function buildRows(yellow, gray, from = yellow, to = gray) {
       rows.push({ level, chance: null, attempts: null, band });
     } else if (band === 'orange') {
       rows.push({ level, chance: 1, attempts: 1, band });
+    } else if (left === 0) {
+      rows.push({ level, chance: 0, attempts: null, band });
     } else {
-      rows.push({
-        level,
-        chance: span === 0 ? 0 : left / span,
-        attempts: left === 0 ? null : span / left,
-        band,
-      });
+      const scaled = percent * left;
+      rows.push(scaled >= full
+        ? { level, chance: 1, attempts: 1, band }
+        : { level, chance: scaled / full, attempts: full / scaled, band });
     }
   }
   return rows;

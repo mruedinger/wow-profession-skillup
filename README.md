@@ -21,6 +21,10 @@ The game shows a recipe as green once the chance is 50% or less. That's only a v
 cue; it doesn't change the formula. Below yellow, from where you learn the recipe, the recipe
 is **orange** and every craft is a skill-up.
 
+If you have points in the **Working Overtime** Legacy perk, set them and the chance is multiplied
+by 1.04 per point (×1.2 at 5/5), up to 100%. The multiplier is what players have measured, not an
+official formula. The perk doesn't change where a recipe turns green or gray.
+
 Search for a recipe to fill in its orange, yellow and gray levels, or type them in yourself.
 The calculator lists every skill level from orange (or yellow) to gray, with the chance of a
 skill-up, the average attempts needed, and a running total.
@@ -36,7 +40,7 @@ come from [Wowhead](https://www.wowhead.com/forever).
 
 ## Status
 
-The calculator, the orange range, recipe search and materials all work.
+The calculator, the orange range, current and target levels, the Working Overtime perk, recipe search and materials all work.
 The project's scope and decisions are in [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
 
 ## Development

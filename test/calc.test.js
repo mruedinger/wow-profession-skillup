@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validate, validateOrange, validateCurrent, validateTarget, buildRows, totals, runningTotals, formatChance, formatAttempts, MAX_LEVEL,
+  validatePoints, MAX_POINTS,
 } from '../js/calc.js';
 
 /** @param {ReturnType<typeof buildRows>} rows @param {number} level */
@@ -323,4 +324,83 @@ test('buildRows rejects a target below the start or past gray', () => {
   assert.throws(() => buildRows(125, 145, 130, 129), RangeError);
   assert.throws(() => buildRows(125, 145, 130, 146), RangeError);
   assert.throws(() => buildRows(125, 145, 130, 140.5), RangeError);
+});
+
+test('Working Overtime: 0 points matches the base formula exactly', () => {
+  for (let yellow = 1; yellow <= 40; yellow++) {
+    for (let gray = yellow; gray <= yellow + 50; gray++) {
+      const span = gray - yellow;
+      for (const r of buildRows(yellow, gray, 1, gray, 0)) {
+        const left = gray - r.level;
+        if (r.level < yellow) {
+          assert.equal(r.chance, 1);
+          assert.equal(r.attempts, 1);
+        } else {
+          assert.equal(r.chance, span === 0 ? 0 : left / span, `${yellow}/${gray} at ${r.level}`);
+          assert.equal(r.attempts, left === 0 ? null : span / left, `${yellow}/${gray} at ${r.level}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(buildRows(125, 145, 125, 145, 0), buildRows(125, 145));
+});
+
+test('Working Overtime: 100/140 at 5 points', () => {
+  const rows = buildRows(100, 140, 100, 140, 5);
+  const r120 = row(rows, 120);
+  assert.equal(formatChance(r120.chance), '60%');
+  assert.equal(r120.band, 'green');
+  for (let level = 100; level <= 106; level++) {
+    assert.equal(row(rows, level).chance, 1, `level ${level}`);
+    assert.equal(row(rows, level).attempts, 1, `level ${level}`);
+    assert.equal(row(rows, level).band, 'yellow', `level ${level}`);
+  }
+  assert.equal(formatChance(row(rows, 107).chance), '99%');
+  assert.equal(formatChance(row(rows, 139).chance), '3%');
+  assert.equal(row(rows, 140).chance, 0);
+  assert.equal(row(rows, 140).attempts, null);
+  assert.equal(row(rows, 140).band, 'gray');
+});
+
+test('Working Overtime: 100/140 overall total by points', () => {
+  const overall = (points) => totals(buildRows(100, 140, 100, 140, points)).overall;
+  assert.equal(overall(0), 172);
+  assert.equal(overall(1), 166);
+  assert.equal(overall(5), 144);
+  for (let p = 1; p <= MAX_POINTS; p++) assert.ok(overall(p) < overall(p - 1), `${p} points`);
+});
+
+test('Working Overtime: bands never move, orange stays one attempt, running total ends on the total', () => {
+  for (const [yellow, gray, from] of [[100, 140, 75], [125, 145, 1], [10, 11, 5], [165, 165, 150], [10, 12, 10]]) {
+    const base = buildRows(yellow, gray, from);
+    for (let p = 0; p <= MAX_POINTS; p++) {
+      const rows = buildRows(yellow, gray, from, gray, p);
+      assert.deepEqual(rows.map((r) => r.band), base.map((r) => r.band), `${yellow}/${gray} at ${p} points`);
+      for (const r of rows) {
+        if (r.band === 'orange') assert.deepEqual([r.chance, r.attempts], [1, 1]);
+        if (r.band === 'gray') assert.deepEqual([r.chance, r.attempts], [0, null]);
+        if (r.chance !== null) assert.ok(r.chance <= 1);
+      }
+      const t = totals(rows);
+      assert.equal(t.overall, t.orange + t.yellow + t.green);
+      assert.equal(t.orange, Math.max(0, yellow - from));
+      assert.equal(runningTotals(rows).filter((x) => x !== null).at(-1) ?? 0, t.overall);
+    }
+  }
+});
+
+test('Working Overtime: a target short of gray still has no chance on its row', () => {
+  const r = buildRows(100, 140, 100, 120, 5).at(-1);
+  assert.deepEqual([r?.level, r?.chance, r?.attempts, r?.band], [120, null, null, 'green']);
+});
+
+test('buildRows rejects points outside 0 to 5', () => {
+  assert.throws(() => buildRows(100, 140, 100, 140, -1), RangeError);
+  assert.throws(() => buildRows(100, 140, 100, 140, 6), RangeError);
+  assert.throws(() => buildRows(100, 140, 100, 140, 1.5), RangeError);
+});
+
+test('validatePoints: whole numbers 0 to 5 are kept, anything else is 0', () => {
+  for (let p = 0; p <= MAX_POINTS; p++) assert.equal(validatePoints(p), p);
+  for (const bad of [-1, 6, 2.5, '3', null, undefined, NaN]) assert.equal(validatePoints(bad), 0);
 });

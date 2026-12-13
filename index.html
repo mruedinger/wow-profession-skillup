@@ -71,6 +71,17 @@
           <span id="headline-label" class="headline-label">Avg. attempts to gray</span>
           <span id="total-overall" class="headline-value">—</span>
         </div>
+        <label class="perk">
+          <span>Working Overtime perk</span>
+          <select id="points" name="points">
+            <option value="0">None</option>
+            <option value="1">1/5 · +4%</option>
+            <option value="2">2/5 · +8%</option>
+            <option value="3">3/5 · +12%</option>
+            <option value="4">4/5 · +16%</option>
+            <option value="5">5/5 · +20%</option>
+          </select>
+        </label>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </section>
 
@@ -119,7 +130,7 @@
           <thead>
             <tr>
               <th scope="col">Skill</th>
-              <th scope="col">Chance</th>
+              <th id="chance-head" scope="col">Chance</th>
               <th scope="col">Avg. attempts</th>
               <th scope="col">Running total</th>
             </tr>
@@ -131,7 +142,9 @@
 
     <footer>
       <p>
-        Chance = (gray − skill) ÷ (gray − yellow); below yellow, every craft is a skill-up. Totals are rounded up.
+        Chance = (gray − skill) ÷ (gray − yellow); below yellow, every craft is a skill-up.
+        Working Overtime multiplies the chance by 1.04 per point, up to 100%, as players have measured it.
+        Totals are rounded up.
         Recipe levels and reagents come from Forever's game data<span id="data-build"></span>, via
         <a href="https://wago.tools">wago.tools</a>, and trainer learn levels from
         <a href="https://www.wowhead.com/forever">Wowhead</a>.
