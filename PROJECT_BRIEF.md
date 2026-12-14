@@ -105,8 +105,9 @@ With yellow level `y`, gray level `g`, and current level `c`:
     When they don't fit (phones), they wrap into those two groups, never anywhere else.
   - The **headline total** sits below the fields, centred, so its label can change length without moving them.
   - **Working Overtime** is a talent-style button after Target, modelled on Wowhead's Legacy calculator: an icon with
-    a rank badge (0/5), gray at 0 and green-framed with points. Click adds a point and right-click removes one; since
-    touch screens have no right-click, clicking at 5/5 goes back to 0. Arrow keys step up and down. Hovering (with a
+    a rank badge (0/5), gray at 0 and green-framed with points. Click adds a point and right-click removes one,
+    stopping at 5/5 and 0 like Wowhead. Touch screens have no right-click, so a long press removes a point there.
+    Arrow keys step up and down. Hovering (with a
     mouse) or keyboard focus shows a tooltip with the rank, its effect, the next rank and how to change it.
     The icon is an original SVG clock, not Blizzard's icon art, so the site bundles no game assets.
     With points set, the headline reads "Avg. attempts to gray · Working Overtime +20%" and the Chance column header

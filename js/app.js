@@ -60,9 +60,8 @@ function renderPerk() {
     lines.push(['', `Increases your chance of a skill-up by ${percent(p)} (×${times.toFixed(2)}, up to 100%).`]);
   }
   if (p < MAX_POINTS) lines.push(['perk-tip-next', `${p ? 'Next rank' : 'First rank'}: ${percent(p + 1)}.`]);
-  lines.push(['perk-tip-hint', p < MAX_POINTS
-    ? `Click to add a point${p ? ', right-click to remove one' : ''}.`
-    : 'Click to reset, right-click to remove a point.']);
+  const hints = [p < MAX_POINTS && 'Click to add a point', p > 0 && 'right-click to remove one'].filter(Boolean).join(', ');
+  lines.push(['perk-tip-hint', `${hints.charAt(0).toUpperCase()}${hints.slice(1)}.`]);
   el('perk-tip').replaceChildren(...lines.map(([className, text]) => {
     const line = document.createElement('p');
     if (className) line.className = className;
@@ -303,11 +302,34 @@ for (const input of inputs) {
     save();
   });
 }
-// Like a talent button: click adds a point and right-click removes one. Touch screens have no right-click,
-// so clicking at full rank starts again from 0. Arrow keys step up and down without wrapping.
-perkButton.addEventListener('click', () => setPerk(perkPoints < MAX_POINTS ? perkPoints + 1 : 0));
+// Like a talent button: click adds a point and right-click removes one; neither goes past 0 or full rank.
+// Touch screens have no right-click, so a long press removes a point there instead. Arrow keys step up and down.
+const LONG_PRESS_MS = 450;
+/** @type {number | undefined} */
+let pressTimer;
+/** Set when a long press has just removed a point, so the click that ends it doesn't add one back. */
+let longPressed = false;
+/** What the last press was made with: 'mouse', 'touch' or 'pen'. */
+let pressType = '';
+const cancelPress = () => clearTimeout(pressTimer);
+perkButton.addEventListener('pointerdown', (e) => {
+  longPressed = false;
+  pressType = e.pointerType;
+  if (e.pointerType !== 'touch') return;
+  pressTimer = window.setTimeout(() => {
+    longPressed = true;
+    setPerk(perkPoints - 1);
+  }, LONG_PRESS_MS);
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) perkButton.addEventListener(type, cancelPress);
+perkButton.addEventListener('click', () => {
+  if (longPressed) longPressed = false;
+  else setPerk(perkPoints + 1);
+});
 perkButton.addEventListener('contextmenu', (e) => {
   e.preventDefault();
+  // A long press on touch also fires contextmenu (Android); the timer handles that.
+  if (pressType === 'touch') return;
   setPerk(perkPoints - 1);
 });
 perkButton.addEventListener('keydown', (e) => {
