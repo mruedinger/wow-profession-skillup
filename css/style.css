@@ -99,12 +99,29 @@ h1 {
   border-bottom: 1px solid var(--edge);
 }
 
+/*
+ * The recipe's levels (orange, yellow, gray) and the player's (current, target, perk) side by side,
+ * or on two rows when they don't fit, so a wrap always falls between gray and current.
+ * The player group's basis is the perk's width plus 8px, which keeps all five inputs the same width
+ * when both groups share a row (3 : 2 split of what's left, minus the gaps inside each group).
+ */
 .levels {
+  --gap: 12px;
+  --perk: 46px;
   display: flex;
-  gap: 12px;
-  /* Room for five fields with "optional" showing; narrower than this, the headline moves below. */
-  flex: 1 1 440px;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  flex: 1 1 100%;
 }
+
+.level-group {
+  display: flex;
+  gap: var(--gap);
+}
+
+/* Min widths leave room for "optional" in each input; below their sum, the groups stack. */
+.level-group-recipe { flex: 3 1 0; min-width: 270px; }
+.level-group-player { flex: 2 1 calc(var(--perk) + 8px); min-width: 230px; }
 
 .field {
   display: flex;
@@ -152,12 +169,13 @@ input:focus-visible {
 
 input[aria-invalid="true"] { border-color: var(--error-edge); }
 
+/* Below the inputs and centred, so its label can change length without moving them. */
 .headline {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  flex: 0 0 auto;
-  margin-left: auto;
+  align-items: center;
+  flex: 1 1 100%;
+  text-align: center;
 }
 
 .headline-label {
@@ -171,6 +189,100 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
   color: var(--gold);
   text-shadow: 0 2px 0 #000;
 }
+
+/* Working Overtime: a talent-style button with a rank badge, grey until it has points. */
+.field-perk {
+  --swatch: var(--label);
+  position: relative;
+  flex: 0 0 var(--perk);
+}
+
+.perk {
+  position: relative;
+  width: var(--perk);
+  height: 46px;
+  padding: 0;
+  background: #000;
+  border: 2px solid #8a6a3a;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  cursor: pointer;
+  /* Long press removes a point on touch screens: no text selection or iOS callout menu in the way. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.perk-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  filter: grayscale(1) brightness(0.75);
+}
+
+.perk:hover { border-color: #b8975a; }
+.perk:hover .perk-icon { filter: grayscale(1) brightness(0.95); }
+
+.perk.perk-on {
+  border-color: #3ee03e;
+  box-shadow: 0 0 0 1px #000, 0 0 8px #3ee03e80;
+}
+.perk.perk-on .perk-icon { filter: none; }
+
+.perk:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.perk-pip {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  padding: 1px 5px;
+  font: 700 13px/1.25 var(--text);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #0b0907;
+  border: 1px solid #5a4a32;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.perk-tip {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 12px);
+  right: -8px;
+  width: max-content;
+  max-width: min(280px, 80vw);
+  padding: 8px 11px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink);
+  background: #0c0e14f2;
+  border: 1px solid #50505e;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px #000c;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s, visibility 0.12s;
+}
+
+.perk-tip p { margin: 0; }
+.perk-tip .perk-tip-name { font-size: 15px; font-weight: 700; color: #fff; }
+.perk-tip .perk-tip-rank,
+.perk-tip .perk-tip-next { color: var(--muted); }
+.perk-tip .perk-tip-hint { margin-top: 4px; font-size: 13px; color: var(--muted); }
+
+/* Hover only where there's a mouse: on touch screens a tap would leave it stuck open over the total. */
+@media (hover: hover) {
+  .perk:hover + .perk-tip { visibility: visible; opacity: 1; }
+}
+.perk:focus-visible + .perk-tip { visibility: visible; opacity: 1; }
 
 .status {
   flex: 1 1 100%;
@@ -356,27 +468,9 @@ input[aria-invalid="true"] { border-color: var(--error-edge); }
 
 @media (max-width: 600px) {
   .controls { padding: 14px; }
-  .levels { flex-basis: 100%; gap: 8px; }
-
-  /* Total on one line: label left, number right. */
-  .headline {
-    flex: 1 1 100%;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-left: 0;
-  }
-  .headline-value { font-size: 36px; }
-
-  /* Five fields don't fit across a phone: the recipe's levels on one row, the player's below. */
-  .levels {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .levels .field { grid-column: span 2; }
-  .levels .field-current,
-  .levels .field-target { grid-column: span 3; }
+  .levels { --gap: 8px; }
   .levels input { padding-inline: 8px; }
+  .headline-value { font-size: 36px; }
 
   /* Range on its own line, then the band counts spread across. */
   .split, .materials { padding-inline: 14px; }
