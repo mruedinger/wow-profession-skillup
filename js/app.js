@@ -1,7 +1,7 @@
 // @ts-check
 import {
   validate, validateOrange, validateCurrent, validateTarget, buildRows, totals, runningTotals, formatChance, formatAttempts,
-  validatePoints, PERCENT_PER_POINT,
+  validatePoints, PERCENT_PER_POINT, MAX_POINTS,
 } from './calc.js';
 import { breakdown } from './materials.js';
 import { initPicker } from './picker.js';
@@ -18,7 +18,7 @@ const grayInput = /** @type {HTMLInputElement} */ (el('gray'));
 const currentInput = /** @type {HTMLInputElement} */ (el('current'));
 const targetInput = /** @type {HTMLInputElement} */ (el('target'));
 const inputs = [orangeInput, yellowInput, grayInput, currentInput, targetInput];
-const pointsSelect = /** @type {HTMLSelectElement} */ (el('points'));
+const perkButton = el('perk');
 const status = el('status');
 const tbody = el('rows');
 const reagentsButton = el('view-reagents');
@@ -38,8 +38,51 @@ function setStatus(text, isError) {
   status.classList.toggle('status-error', isError);
 }
 
-/** Working Overtime points, from the select. */
-const points = () => validatePoints(Number(pointsSelect.value));
+/** Working Overtime points, 0 to `MAX_POINTS`. They belong to the character, so picking a recipe leaves them alone. */
+let perkPoints = 0;
+
+/** @param {number} p */
+const percent = (p) => `${PERCENT_PER_POINT * p}%`;
+
+/** Shows the perk's points on its button, in its tooltip and to screen readers. */
+function renderPerk() {
+  const p = perkPoints;
+  perkButton.classList.toggle('perk-on', p > 0);
+  el('perk-pip').textContent = `${p}/${MAX_POINTS}`;
+  perkButton.setAttribute('aria-label', `Working Overtime perk, ${p} of ${MAX_POINTS} points`);
+  /** @type {[string, string][]} */
+  const lines = [
+    ['perk-tip-name', 'Working Overtime'],
+    ['perk-tip-rank', `Rank ${p}/${MAX_POINTS} · Legacy perk`],
+  ];
+  if (p > 0) {
+    const times = (100 + PERCENT_PER_POINT * p) / 100;
+    lines.push(['', `Increases your chance of a skill-up by ${percent(p)} (×${times.toFixed(2)}, up to 100%).`]);
+  }
+  if (p < MAX_POINTS) lines.push(['perk-tip-next', `${p ? 'Next rank' : 'First rank'}: ${percent(p + 1)}.`]);
+  lines.push(['perk-tip-hint', p < MAX_POINTS
+    ? `Click to add a point${p ? ', right-click to remove one' : ''}.`
+    : 'Click to reset, right-click to remove a point.']);
+  el('perk-tip').replaceChildren(...lines.map(([className, text]) => {
+    const line = document.createElement('p');
+    if (className) line.className = className;
+    line.textContent = text;
+    return line;
+  }));
+}
+
+/**
+ * Sets the perk's points and updates everything that depends on them.
+ * @param {number} p
+ */
+function setPerk(p) {
+  const next = Math.min(MAX_POINTS, Math.max(0, p));
+  if (next === perkPoints) return;
+  perkPoints = next;
+  renderPerk();
+  render();
+  save();
+}
 
 /**
  * Fills the headline, band totals and split bar; dashes when there's nothing to show.
@@ -50,10 +93,9 @@ const points = () => validatePoints(Number(pointsSelect.value));
  * @param {string} end  Where the totals run to: "gray", or a target level.
  */
 function setTotals(t, range, end) {
-  const bonus = points() ? ` +${PERCENT_PER_POINT * points()}%` : '';
-  pointsSelect.classList.toggle('perk-on', bonus !== '');
+  const bonus = perkPoints ? ` +${percent(perkPoints)}` : '';
   el('chance-head').textContent = `Chance${bonus}`;
-  el('headline-label').textContent = `Avg. attempts to ${end}${bonus && ` ·${bonus} perk`}`;
+  el('headline-label').textContent = `Avg. attempts to ${end}${bonus && ` · Working Overtime${bonus}`}`;
   el('total-overall').textContent = t ? String(t.overall) : DASH;
   el('total-orange').textContent = t ? String(t.orange) : DASH;
   el('count-orange').hidden = !t?.orange;
@@ -187,7 +229,7 @@ function render() {
       : `Learned at ${v.gray} and gray from ${v.gray}, so it gives no skill-ups.`, false);
   } else setStatus(target.note ?? '', false);
 
-  const rows = buildRows(v.yellow, v.gray, current.from, target.to, points());
+  const rows = buildRows(v.yellow, v.gray, current.from, target.to, perkPoints);
   const running = runningTotals(rows);
   const ups = target.to - current.from;
   const t = totals(rows);
@@ -221,7 +263,7 @@ function save() {
       current: currentInput.value, target: targetInput.value,
       recipe: picker.selected?.id ?? null,
       raw: showRaw,
-      points: points(),
+      points: perkPoints,
     }));
   } catch {
     // Storage can be unavailable (private browsing, disabled); remembering is a nicety.
@@ -240,7 +282,7 @@ function restore() {
       grayInput.value = saved.gray;
       // Older saves have no `orange`, `current`, `target`, `recipe`, `raw` or `points`.
       showRaw = saved.raw === true;
-      pointsSelect.value = String(validatePoints(saved.points));
+      perkPoints = validatePoints(saved.points);
       orangeInput.value = typeof saved.orange === 'string' ? saved.orange : '';
       currentInput.value = typeof saved.current === 'string' ? saved.current : '';
       targetInput.value = typeof saved.target === 'string' ? saved.target : '';
@@ -261,10 +303,18 @@ for (const input of inputs) {
     save();
   });
 }
-// Points belong to the character, so picking a recipe leaves them alone.
-pointsSelect.addEventListener('change', () => {
-  render();
-  save();
+// Like a talent button: click adds a point and right-click removes one. Touch screens have no right-click,
+// so clicking at full rank starts again from 0. Arrow keys step up and down without wrapping.
+perkButton.addEventListener('click', () => setPerk(perkPoints < MAX_POINTS ? perkPoints + 1 : 0));
+perkButton.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  setPerk(perkPoints - 1);
+});
+perkButton.addEventListener('keydown', (e) => {
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  setPerk(perkPoints + step);
 });
 for (const button of [reagentsButton, rawButton]) {
   button.addEventListener('click', () => {
@@ -276,6 +326,7 @@ for (const button of [reagentsButton, rawButton]) {
 el('levels').addEventListener('submit', (e) => e.preventDefault());
 
 const savedId = restore();
+renderPerk();
 render();
 
 // Search loads its data separately: if that fails, only search turns off.

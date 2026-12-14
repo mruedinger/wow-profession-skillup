@@ -101,11 +101,16 @@ With yellow level `y`, gray level `g`, and current level `c`:
   - Inputs accept whole numbers from 1 to 999. The 999 cap only guards against typos; it isn't Forever's skill cap.
     Gray may equal yellow (see Formula), but not be below it.
   - The last inputs, orange, current and target levels and Working Overtime points included, are kept in `localStorage`.
-  - On phones the five level fields take two rows: the recipe's (orange, yellow, gray), then the player's (current, target).
-  - **Working Overtime** is a small select (None, 1/5 · +4% … 5/5 · +20%) on its own line under the level fields;
-    on phones it moves above the headline total, with the player's levels. It's muted at None and gold once points are set.
-    With points set, the headline reads "Avg. attempts to gray · +20% perk" and the Chance column header "Chance +20%",
-    so it's clear the numbers include the bonus. Points belong to the character, so picking a recipe keeps them.
+  - The level fields sit in one row: the recipe's (orange, yellow, gray), then the player's (current, target, perk).
+    When they don't fit (phones), they wrap into those two groups, never anywhere else.
+  - The **headline total** sits below the fields, centred, so its label can change length without moving them.
+  - **Working Overtime** is a talent-style button after Target, modelled on Wowhead's Legacy calculator: an icon with
+    a rank badge (0/5), gray at 0 and green-framed with points. Click adds a point and right-click removes one; since
+    touch screens have no right-click, clicking at 5/5 goes back to 0. Arrow keys step up and down. Hovering (with a
+    mouse) or keyboard focus shows a tooltip with the rank, its effect, the next rank and how to change it.
+    The icon is an original SVG clock, not Blizzard's icon art, so the site bundles no game assets.
+    With points set, the headline reads "Avg. attempts to gray · Working Overtime +20%" and the Chance column header
+    "Chance +20%", so it's clear the numbers include the bonus. Points belong to the character, so picking a recipe keeps them.
 - **Look:** a dark, framed panel styled after the in-game profession window, with WoW's orange/yellow/green/gray difficulty colours
   (orange is the in-game `#ff8040`).
   Dark only; there's no light theme. Fonts are Cinzel (headings, figures) and Alegreya Sans (text), bundled in `fonts/`
